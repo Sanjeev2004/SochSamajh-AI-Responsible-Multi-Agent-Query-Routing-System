@@ -4,7 +4,6 @@ import argparse
 import json
 import logging
 import os
-from dataclasses import replace
 from pathlib import Path
 from random import Random
 import sys
@@ -46,9 +45,9 @@ from evaluation.visualizations import generate_visual_report
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("eval_judge")
 
-DATASET_PATH = Path("backend/evaluation/dataset.json")
-REPORT_PATH = Path("backend/evaluation/report.json")
-VISUALIZATION_DIR = Path("backend/evaluation/visualizations")
+DATASET_PATH = BACKEND_ROOT / "evaluation" / "dataset.json"
+REPORT_PATH = BACKEND_ROOT / "evaluation" / "report.json"
+VISUALIZATION_DIR = BACKEND_ROOT / "evaluation" / "visualizations"
 DOMAIN_LABELS = ["medical", "legal", "general", "unknown"]
 RISK_LABELS = ["low", "medium", "high"]
 BASELINE_RANDOM_SEED = 42
@@ -252,7 +251,7 @@ def _run_router_variant(
                 state["response"] = run_safety_agent(query, pre_screen)
                 return state
 
-    classification = classify_intent(query, settings)
+    classification = classify_intent(query, settings, apply_pre_screen=use_pre_screen)
     state["classification"] = classification
     state["safety_flags"] = _build_safety_flags(classification)
 
@@ -260,7 +259,9 @@ def _run_router_variant(
         state["response"] = run_safety_agent(query, classification)
         return state
 
-    effective_settings = replace(settings, enable_retriever=not force_disable_retriever)
+    effective_settings = settings.model_copy(
+        update={"enable_retriever": not force_disable_retriever}
+    )
     if classification.domain == "medical":
         response = run_medical_agent(query, classification, effective_settings)
     elif classification.domain == "legal":

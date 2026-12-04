@@ -49,7 +49,12 @@ export async function getFeedbackSummary(): Promise<FeedbackSummary> {
 export interface StreamCallbacks {
     onMetadata: (data: any) => void;
     onToken: (text: string) => void;
-    onDone: (data: { request_id: string; full_text: string; sources: any[] }) => void;
+    onDone: (data: {
+        request_id: string;
+        full_text: string;
+        sources: any[];
+        pipeline_trace?: string[];
+    }) => void;
     onError: (message: string) => void;
 }
 

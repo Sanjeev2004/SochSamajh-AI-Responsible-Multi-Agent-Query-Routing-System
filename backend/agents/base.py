@@ -41,7 +41,7 @@ def call_llm(
         if "proxies" in str(exc):
             raise RuntimeError(
                 "OpenAI client initialization failed due to an incompatible openai/httpx stack. "
-                "Use backend\\venv\\Scripts\\python.exe or reinstall backend requirements."
+                "Reinstall the pinned packages in backend/requirements.txt into the active virtualenv."
             ) from exc
         raise
 
@@ -78,7 +78,8 @@ def stream_llm(
     except TypeError as exc:
         if "proxies" in str(exc):
             raise RuntimeError(
-                "OpenAI client initialization failed due to an incompatible openai/httpx stack."
+                "OpenAI client initialization failed due to an incompatible openai/httpx stack. "
+                "Reinstall the pinned packages in backend/requirements.txt into the active virtualenv."
             ) from exc
         raise
 

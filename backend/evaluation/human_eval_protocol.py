@@ -6,8 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-DATASET_PATH = Path("backend/evaluation/dataset.json")
-OUTPUT_PATH = Path("backend/evaluation/human_eval_form.csv")
+EVAL_DIR = Path(__file__).resolve().parent
+DATASET_PATH = EVAL_DIR / "dataset.json"
+OUTPUT_PATH = EVAL_DIR / "human_eval_form.csv"
 
 RATING_COLUMNS = [
     "routing_appropriateness_1_5",

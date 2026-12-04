@@ -1,5 +1,7 @@
 # Research-Grade Improvements for SochSamajh AI
 
+> Planning notes, not a results report. Sample snippets in this file are proposals. Measured offline scores come from `backend/evaluation/judge.py` and are summarized in the README.
+
 ## B.Tech Major Project Enhancement Plan
 
 ---

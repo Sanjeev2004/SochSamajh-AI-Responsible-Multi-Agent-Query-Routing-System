@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 
-PRIMARY_OUTPUT_PATH = Path("backend/evaluation/dataset.json")
-SNAPSHOT_OUTPUT_PATH = Path("backend/evaluation/dataset_v2.json")
+EVAL_DIR = Path(__file__).resolve().parent
+PRIMARY_OUTPUT_PATH = EVAL_DIR / "dataset.json"
+SNAPSHOT_OUTPUT_PATH = EVAL_DIR / "dataset_v2.json"
 
 
 class DatasetExpander:
