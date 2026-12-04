@@ -121,6 +121,7 @@ def _index_html(report: dict[str, Any], chart_files: dict[str, str]) -> str:
 </head>
 <body>
   <h1>Evaluation Visual Report</h1>
+  <p>Offline harness output for the keyword router. LLM calls, the retriever, and the semantic router are off unless you enable them. The direct LLM baseline stays skipped without an API key and <code>--enable-direct-llm-baseline</code>. Latency is from the machine that ran the script, not a hosted service. Critic, retriever, and answer-agent ablations do not change routing or risk labels, so those rows match production on these metrics.</p>
   <div class="card">
     <div class="stats">
       <div class="stat"><strong>Routing Accuracy</strong><br />{_format_percent(float(summary.get("routing_accuracy", 0.0)))}</div>

@@ -48,7 +48,12 @@ class MemoryService:
             return self._sessions[session_id]
 
     def add_turn(self, session_id: str, role: str, content: str) -> None:
-        self.get_or_create(session_id).add(role, content)
+        with self._lock:
+            session = self._sessions.get(session_id)
+            if session is None:
+                session = Session()
+                self._sessions[session_id] = session
+            session.add(role, content)
 
     def get_context(self, session_id: str) -> str:
         with self._lock:

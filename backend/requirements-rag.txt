@@ -1,0 +1,6 @@
+-r requirements.txt
+# Optional. Needed only when ENABLE_RETRIEVER or ENABLE_SEMANTIC_ROUTER is true.
+# chromadb 0.4.22 may compile chroma-hnswlib if no wheel matches your Python.
+# sentence-transformers downloads a PyTorch wheel and a local embedding model.
+chromadb==0.4.22
+sentence-transformers==2.7.0

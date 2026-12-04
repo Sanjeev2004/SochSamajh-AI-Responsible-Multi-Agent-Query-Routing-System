@@ -192,7 +192,7 @@ async def route_query_stream(request: Request, payload: RouteRequest) -> Streami
     Events are newline-delimited JSON with a 'type' field:
       metadata | token | done | error
     """
-    from services.streaming_service import build_sse_stream
+    from services.streaming_service import build_sse_stream, parse_sse_payload
 
     combined_context = _build_context(payload)
 
@@ -204,18 +204,29 @@ async def route_query_stream(request: Request, payload: RouteRequest) -> Streami
         )
 
     async def _async_gen():
-        full_text_parts: list[str] = []
+        assistant_parts: list[str] = []
         loop = asyncio.get_running_loop()
         gen = _sync_gen()
         while True:
             chunk = await loop.run_in_executor(None, lambda: next(gen, None))
             if chunk is None:
                 break
+            event = parse_sse_payload(chunk)
+            if event and event.get("type") == "token" and event.get("text"):
+                assistant_parts.append(str(event["text"]))
+            elif event and event.get("type") == "done" and not assistant_parts:
+                done_text = event.get("full_text") or ""
+                if done_text:
+                    assistant_parts.append(str(done_text))
             yield chunk
 
-        # After stream ends, persist turns to memory
+        # Persist both sides of the turn. Previously only the user query was stored,
+        # so the next request in the same session had no assistant context.
         if payload.session_id:
             memory.add_turn(payload.session_id, "user", payload.query)
+            assistant_text = "".join(assistant_parts).strip()
+            if assistant_text:
+                memory.add_turn(payload.session_id, "assistant", assistant_text[:800])
 
     logger.info("Incoming stream request | len=%d", len(payload.query))
     return StreamingResponse(

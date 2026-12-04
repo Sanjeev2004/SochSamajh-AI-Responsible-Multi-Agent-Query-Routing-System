@@ -37,6 +37,7 @@ export default function App() {
         }
     }, [history]);
     const [feedbackSent, setFeedbackSent] = useState(false);
+    const [activeQuery, setActiveQuery] = useState("");
     const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummary | null>(null);
     const streamAbortRef = useRef<AbortController | null>(null);
 
@@ -88,6 +89,7 @@ export default function App() {
         // Cancel any in-flight stream
         streamAbortRef.current?.abort();
 
+        setActiveQuery(query);
         setError(null);
         setLoading(true);
         setStreamingText("");
@@ -108,7 +110,7 @@ export default function App() {
                     safety_flags: data.safety_flags,
                     request_id: data.request_id,
                     sources: [],
-                    pipeline_trace: [],
+                    pipeline_trace: data.pipeline_trace ?? [],
                 };
                 setCurrentResult(pendingResult);
             },
@@ -122,6 +124,7 @@ export default function App() {
                     response: data.full_text,
                     request_id: data.request_id,
                     sources: data.sources ?? [],
+                    pipeline_trace: data.pipeline_trace ?? pendingResult?.pipeline_trace ?? [],
                 };
                 setCurrentResult(finalResult);
                 setStreamingText(null);
@@ -238,7 +241,7 @@ export default function App() {
                             <div className="space-y-6">
                                 <ResponseDisplay 
                                     result={currentResult} 
-                                    query={currentHistoryItem?.query ?? ""}
+                                    query={currentHistoryItem?.query || activeQuery}
                                     attachedFile={currentHistoryItem?.attached_file}
                                     streamingText={streamingText}
                                 />

@@ -110,7 +110,12 @@ def _maybe_semantic_override(
 
 
 @traceable(name="intent_risk_classifier")
-def classify_intent(query: str, settings: Settings) -> ClassificationOutput:
+def classify_intent(
+    query: str,
+    settings: Settings,
+    *,
+    apply_pre_screen: bool = True,
+) -> ClassificationOutput:
     """Classify a user query into a domain and risk level.
 
     Pipeline:
@@ -131,8 +136,9 @@ def classify_intent(query: str, settings: Settings) -> ClassificationOutput:
     query_lower = query.lower()
     word_count = len(query_lower.split())
 
-    # Step 1: Pre-screen (reuse result to avoid double-work)
-    pre_screen_result = pre_screen_query(raw_query)
+    # Step 1: Pre-screen (reuse result to avoid double-work).
+    # The evaluation ablation can disable this so keyword routing is measured alone.
+    pre_screen_result = pre_screen_query(raw_query) if apply_pre_screen else None
     if pre_screen_result is not None:
         logger.info(
             "PRE-SCREEN HIT | domain=%s | risk=%s | terms=%s",

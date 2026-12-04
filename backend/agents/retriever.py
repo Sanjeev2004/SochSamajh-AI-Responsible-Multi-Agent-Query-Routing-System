@@ -91,7 +91,6 @@ class Retriever:
             return []
 
         scored.sort(key=lambda item: (-item[0], item[1]))
-        selected = [item[2] for item in scored[:top_k]]
         sources: list[SourceCitation] = []
         for overlap, _, chunk in scored[:top_k]:
             text = str(chunk["text"])

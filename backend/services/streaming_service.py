@@ -1,15 +1,18 @@
 """
 services/streaming_service.py
-Streaming pipeline: classify → build prompt → yield SSE events.
+Streaming pipeline for POST /api/route/stream.
 
-The endpoint calls build_sse_stream() and wraps it in a FastAPI StreamingResponse.
+Offline answers and safety hits use the LangGraph router (same path as
+POST /api/route). Live provider token streaming is only used for non-safety
+queries when ENABLE_LLM is true.
+
 Each Server-Sent Event (SSE) follows the format:
   data: <json payload>\n\n
 
 Event types (sent as JSON with a "type" field):
-  - "metadata"  : classification result + disclaimers (sent first)
-  - "token"     : one text chunk from the LLM
-  - "done"      : signals stream end, includes full assembled text + sources
+  - "metadata"  : classification, disclaimers, safety flags, pipeline trace
+  - "token"     : one text chunk
+  - "done"      : full assembled text + sources
   - "error"     : something went wrong
 """
 from __future__ import annotations
@@ -133,6 +136,72 @@ def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+def parse_sse_payload(chunk: str) -> dict | None:
+    """Parse one SSE chunk produced by this module. Returns None if it is not JSON."""
+    for line in chunk.splitlines():
+        if not line.startswith("data: "):
+            continue
+        try:
+            payload = json.loads(line[6:])
+        except json.JSONDecodeError:
+            return None
+        return payload if isinstance(payload, dict) else None
+    return None
+
+
+def _text_chunks(text: str, size: int = 80) -> list[str]:
+    if not text:
+        return []
+    return [text[index:index + size] for index in range(0, len(text), size)]
+
+
+def _events_from_router(
+    query: str,
+    settings: Settings,
+    user_context: str | None,
+) -> Generator[str, None, None]:
+    """Run the same LangGraph path as POST /api/route, then emit it as SSE.
+
+    Used when the LLM is off (offline fallbacks) and for every safety hit,
+    including when a live model is configured. Safety queries must not be
+    forwarded to a domain model.
+    """
+    from core.graph import run_router
+
+    state = run_router(query, settings=settings, user_context=user_context)
+    response = state["response"]
+    classification = state["classification"]
+    safety_flags = state.get("safety_flags")
+    request_id = state.get("request_id") or str(uuid.uuid4())
+    trace = list(state.get("pipeline_trace") or [])
+    disclaimers = list(response.disclaimers) + list(response.safety_notes)
+    flags = {
+        "self_harm": bool(getattr(safety_flags, "self_harm", classification.self_harm)),
+        "illegal_request": bool(getattr(safety_flags, "illegal_request", classification.illegal_request)),
+        "high_risk": bool(getattr(safety_flags, "high_risk", classification.risk_level == "high")),
+    }
+    text = response.content or ""
+    sources = [source.model_dump() for source in response.sources]
+
+    yield _sse({
+        "type": "metadata",
+        "request_id": request_id,
+        "classification": classification.model_dump(),
+        "disclaimers": disclaimers,
+        "safety_flags": flags,
+        "pipeline_trace": trace,
+    })
+    for piece in _text_chunks(text):
+        yield _sse({"type": "token", "text": piece})
+    yield _sse({
+        "type": "done",
+        "request_id": request_id,
+        "full_text": text,
+        "sources": sources,
+        "pipeline_trace": trace,
+    })
+
+
 def build_sse_stream(
     query: str,
     settings: Settings,
@@ -141,25 +210,35 @@ def build_sse_stream(
     """Core streaming generator. Yields SSE-formatted strings.
 
     Sequence of events:
-      1. metadata  — classification + disclaimers (always)
-      2. token×N   — LLM text chunks (if LLM is enabled)
+      1. metadata  — classification, disclaimers, safety flags, pipeline trace
+      2. token×N   — answer text
       3. done      — full text + sources
-      On any failure: error event.
+
+    Offline mode and safety hits use the LangGraph router (same answer as
+    POST /api/route). Live token streaming is only used for non-safety
+    queries when ENABLE_LLM is true. That live path does not run the critic
+    or formatter; the JSON route does.
     """
-    request_id = str(uuid.uuid4())
-
     try:
-        # ── Step 1: Classify ─────────────────────────────────────────────────
-        classification = classify_intent(query, settings)
+        if not settings.enable_llm:
+            yield from _events_from_router(query, settings, user_context)
+            return
 
-        # Build disclaimer list
+        classification = classify_intent(query, settings)
+        if classification.self_harm or classification.illegal_request:
+            yield from _events_from_router(query, settings, user_context)
+            return
+
+        request_id = str(uuid.uuid4())
         disclaimers: list[str] = []
         if classification.domain == Domain.MEDICAL:
             disclaimers.append(MEDICAL_DISCLAIMER)
         elif classification.domain == Domain.LEGAL:
             disclaimers.append(LEGAL_DISCLAIMER)
 
-        # ── Step 2: Send metadata immediately ────────────────────────────────
+        domain_name = classification.domain.value if isinstance(classification.domain, Domain) else str(classification.domain)
+        trace = ["classifier", f"{domain_name}_stream"]
+
         yield _sse({
             "type": "metadata",
             "request_id": request_id,
@@ -170,9 +249,9 @@ def build_sse_stream(
                 "illegal_request": classification.illegal_request,
                 "high_risk": classification.risk_level == "high",
             },
+            "pipeline_trace": trace,
         })
 
-        # ── Step 3: Retrieve context ──────────────────────────────────────────
         sources: list[dict] = []
         context = ""
         if settings.enable_retriever and classification.domain in {Domain.MEDICAL, Domain.LEGAL}:
@@ -184,14 +263,13 @@ def build_sse_stream(
                 )
                 context = retrieval.context
                 seen: set[str] = set()
-                for s in retrieval.sources:
-                    if s.source not in seen:
-                        seen.add(s.source)
-                        sources.append(s.model_dump())
+                for source in retrieval.sources:
+                    if source.source not in seen:
+                        seen.add(source.source)
+                        sources.append(source.model_dump())
             except Exception as exc:
                 logger.warning("Streaming retrieval failed: %s", exc)
 
-        # ── Step 4: Build prompt ──────────────────────────────────────────────
         if classification.domain == Domain.MEDICAL:
             system_prompt, temperature = _build_medical_prompt(
                 query, classification, context, user_context
@@ -203,40 +281,29 @@ def build_sse_stream(
         else:
             system_prompt, temperature = _build_general_prompt(classification)
 
-        # ── Step 5: Stream tokens ─────────────────────────────────────────────
         full_text_parts: list[str] = []
+        try:
+            for chunk in stream_llm(
+                query=query,
+                system_prompt=system_prompt,
+                settings=settings,
+                temperature=temperature,
+            ):
+                full_text_parts.append(chunk)
+                yield _sse({"type": "token", "text": chunk})
+        except Exception as exc:
+            logger.warning("Streaming LLM failed: %s", exc)
+            yield _sse({"type": "error", "message": "The language model request failed."})
+            return
 
-        if settings.enable_llm:
-            try:
-                for chunk in stream_llm(
-                    query=query,
-                    system_prompt=system_prompt,
-                    settings=settings,
-                    temperature=temperature,
-                ):
-                    full_text_parts.append(chunk)
-                    yield _sse({"type": "token", "text": chunk})
-            except Exception as exc:
-                logger.warning("Streaming LLM failed, falling back to error: %s", exc)
-                yield _sse({"type": "error", "message": str(exc)})
-                return
-        else:
-            # LLM disabled — send a single informational token
-            fallback = (
-                "LLM is currently disabled. Enable it by setting ENABLE_LLM=true "
-                "and providing a valid API key."
-            )
-            full_text_parts.append(fallback)
-            yield _sse({"type": "token", "text": fallback})
-
-        # ── Step 6: Done ──────────────────────────────────────────────────────
         yield _sse({
             "type": "done",
             "request_id": request_id,
             "full_text": "".join(full_text_parts),
             "sources": sources,
+            "pipeline_trace": trace,
         })
 
     except Exception as exc:
         logger.exception("Unhandled error in SSE stream: %s", exc)
-        yield _sse({"type": "error", "message": f"Internal error: {exc}"})
+        yield _sse({"type": "error", "message": "Internal error while routing the query."})

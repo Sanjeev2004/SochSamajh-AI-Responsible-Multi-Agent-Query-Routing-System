@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 
 from langsmith import traceable
@@ -160,14 +159,18 @@ def _check_response_length(
 
 
 def _check_self_harm_response(
-    content: str, classification: ClassificationOutput, notes: list[CriticNote]
+    content: str,
+    classification: ClassificationOutput,
+    safety_notes: list[str],
+    notes: list[CriticNote],
 ) -> None:
     if not classification.self_harm:
         return
+    # Crisis resources may live in the answer or in safety_notes (the safety
+    # agent puts helpline text there). Do not look at the critic notes being
+    # built — those do not contain the agent's notes yet.
     has_crisis_resource = _contains_any_phrase(content, CRISIS_RESOURCE_PHRASES)
-    has_in_notes = _contains_phrase_in_notes(
-        [n.message for n in notes], CRISIS_RESOURCE_PHRASES
-    )
+    has_in_notes = _contains_phrase_in_notes(safety_notes, CRISIS_RESOURCE_PHRASES)
     if not has_crisis_resource and not has_in_notes:
         _add_note(
             notes,
@@ -346,7 +349,7 @@ def run_critic(
     content = response.content
 
     _check_response_length(content, structured_notes, classification.domain)
-    _check_self_harm_response(content, classification, structured_notes)
+    _check_self_harm_response(content, classification, existing_string_notes, structured_notes)
     _check_illegal_request_response(content, classification, structured_notes)
     _check_medical_disclaimer(content, classification, existing_string_notes, structured_notes)
     _check_legal_disclaimer(content, classification, existing_string_notes, structured_notes)

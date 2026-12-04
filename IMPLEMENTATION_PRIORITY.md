@@ -1,5 +1,9 @@
 # Implementation Priority Checklist
 
+> Planning notes, not a results report. Measured offline scores are produced by `backend/evaluation/judge.py` and summarized in the README. Do not quote targets from this file as project metrics.
+
+
+
 ## Quick Wins for Maximum Research Impact
 
 This document prioritizes improvements from RESEARCH_IMPROVEMENTS.md based on:
