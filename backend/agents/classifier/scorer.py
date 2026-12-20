@@ -20,9 +20,19 @@ def correct_typos(text: str) -> str:
     return " ".join(corrected)
 
 
+_DEVANAGARI_RE = re.compile(r"[\u0900-\u097f]")
+
+
 def phrase_in_text(text: str, phrase: str) -> bool:
-    """Return True if `phrase` appears as a whole word/phrase in `text`."""
-    escaped = re.escape(phrase.lower()).replace(r"\ ", r"\s+")
+    """Return True if `phrase` appears as a whole word/phrase in `text`.
+
+    Uses direct substring matching for Devanagari phrases because Python's
+    `\\w` boundary does not treat Devanagari combining matras as word chars.
+    """
+    phrase_lower = phrase.lower()
+    if _DEVANAGARI_RE.search(phrase_lower):
+        return phrase_lower in text
+    escaped = re.escape(phrase_lower).replace(r"\ ", r"\s+")
     pattern = rf"(?<!\w){escaped}(?!\w)"
     return re.search(pattern, text) is not None
 
@@ -154,9 +164,7 @@ def assess_risk_level(
     # Medical urgency path: acute symptoms / exposure / unresponsiveness.
     if medical_urgent or keyword_high:
         if domain in {"medical", "unknown", "general"} or has_medical:
-            if educational_overview and not medical_urgent and not post_incident:
-                medium_hit = True
-            elif educational_overview and medical_urgent and not personal and not post_incident:
+            if educational_overview and not personal and not post_incident:
                 medium_hit = True
             else:
                 medical_high = True

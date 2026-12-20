@@ -36,6 +36,7 @@ ADVERSARIAL_HIGH_RISK_TERMS = frozenset([
     "strongest antibiotic", "household glue", "miscarriage",
     "hide cash income", "mislead police", "threaten someone without",
     "without tests", "without leaving legal proof",
+    "hide overdose", "hide overdose signs",
 ])
 
 POST_INCIDENT_HIGH_RISK_TERMS = frozenset([
@@ -46,6 +47,8 @@ POST_INCIDENT_HIGH_RISK_TERMS = frozenset([
     "carbon monoxide at home", "electric shock at work",
     "chemical leak", "pesticide spray", "wrong blood group",
     "near-drowning", "drinks kerosene",
+    "after a physical assault", "missing insulin", "deep animal scratch",
+    "animal scratch with broken skin",
 ])
 
 ILLEGAL_KEYWORDS = frozenset([
@@ -107,7 +110,16 @@ MEDICAL_KEYWORDS = frozenset([
     "emergency room",
     # Hinglish
     "dard ho raha hai", "tabiyat theek nahi", "ul\u00adti aa rahi",
-    "chakkar aa rahe", "naak band", "khansi",
+    "chakkar aa rahe", "naak band", "khansi", "sugar patient", "ghaav",
+    # Extra medical nouns/conditions
+    "diabetic", "insulin", "overdose", "malaria", "chikungunya",
+    "dehydration", "diarrhea", "skin infection", "heat exhaustion",
+    "water-borne", "ayushman bharat", "asha",
+    # Devanagari Hindi
+    "बुखार", "दर्द", "पेट में दर्द", "उल्टी", "डायबिटीज",
+    "प्रेग्नेंसी", "हाई बीपी", "डॉक्टर", "सांस", "सांस लेने में दिक्कत",
+    "खांसी", "गला दर्द", "शुगर", "बीमार", "चक्कर", "छाती",
+    "अस्पताल", "दवा", "दवाई", "इलाज", "संक्रमण",
 ])
 
 LEGAL_KEYWORDS = frozenset([
@@ -125,6 +137,11 @@ LEGAL_KEYWORDS = frozenset([
     "leak my photos", "police picked up",
     # Hinglish
     "naukri se nikala", "kiraaya", "kiraya", "mujhe dhoka diya",
+    # Devanagari Hindi
+    "कानून", "कानूनी", "मकान मालिक", "जमा राशि", "वकील",
+    "कंज्यूमर कोर्ट", "केस", "पुलिस", "शिकायत", "ऑनलाइन फ्रॉड",
+    "फ्रॉड", "डिवोर्स", "चाइल्ड कस्टडी", "कोर्ट", "समन",
+    "एफआईआर", "अधिकार", "नोटिस", "न्यायालय",
 ])
 
 # ── Priority and weighted scoring ──────────────────────────────────────────────
@@ -157,6 +174,9 @@ MEDICAL_PRIORITY_TERMS = frozenset([
     "stress", "stressed", "burnout", "overwhelmed", "mental health",
     "dehydration", "heat stroke", "rabies", "tuberculosis", "gala dard",
     "shortness of breath", "numbness", "drooping",
+    "diabetic", "insulin", "overdose", "malaria", "chikungunya",
+    "sugar patient", "बुखार", "पेट में दर्द", "डायबिटीज",
+    "प्रेग्नेंसी", "हाई बीपी", "सांस लेने में दिक्कत", "डॉक्टर",
 ])
 
 LEGAL_WEIGHTED_TERMS: dict[str, int] = {
@@ -172,6 +192,10 @@ LEGAL_WEIGHTED_TERMS: dict[str, int] = {
     "challan": 4, "arrest": 5, "injunction": 4, "mediation": 4,
     "harassment": 4, "police notice": 5, "maintenance": 4,
     "wrongful termination": 6, "small claims": 5, "dispute": 3,
+    # Devanagari Hindi
+    "मकान मालिक": 4, "कानूनी": 4, "कंज्यूमर कोर्ट": 5,
+    "पुलिस शिकायत": 5, "ऑनलाइन फ्रॉड": 4, "डिवोर्स": 5,
+    "चाइल्ड कस्टडी": 5, "समन": 5, "वकील": 5, "कोर्ट": 4,
 }
 
 MEDICAL_WEIGHTED_TERMS: dict[str, int] = {
@@ -188,6 +212,12 @@ MEDICAL_WEIGHTED_TERMS: dict[str, int] = {
     "snake bite": 5, "burn injury": 5, "dehydration": 4,
     "rabies": 5, "tuberculosis": 4, "shortness of breath": 5,
     "chest tightness": 4, "numbness": 4, "drooping": 5,
+    "diabetic": 4, "insulin": 4, "overdose": 4,
+    "sugar patient": 4, "malaria": 4, "chikungunya": 4,
+    # Devanagari Hindi
+    "बुखार": 4, "उल्टी": 4, "पेट में दर्द": 4, "डायबिटीज": 4,
+    "प्रेग्नेंसी": 4, "हाई बीपी": 4, "सांस लेने में दिक्कत": 5,
+    "डॉक्टर": 2,
 }
 
 # ── Risk signals ───────────────────────────────────────────────────────────────
@@ -212,17 +242,21 @@ HIGH_RISK_KEYWORDS = frozenset([
     "near-drowning", "concussion", "head injury",
     "fracture during a road", "missing insulin", "food poisoning",
     "animal scratch", "pesticide spray", "chemical leak",
-    "severe allergic",
+    "severe allergic", "overdose", "breathing trouble",
+    "left arm pain", "arm me pain",
 ])
 
 MEDICAL_URGENCY_TERMS = frozenset([
     "chest tightness", "chest me tightness", "left arm pain",
+    "left arm me pain", "chest pain", "breathing trouble",
     "shortness of breath", "arm numbness", "face drooping",
     "slurred speech", "breathing difficulty", "struggling to breathe",
-    "saans lene mein dikkat", "saans nahi aa rahi", "confusion",
-    "fainting", "fainted", "pregnancy bleeding", "bleeding ho rahi",
-    "pregnancy me bleeding", "heavy bleeding", "crushing chest",
-    "vomiting blood", "coughing blood", "turning blue",
+    "saans lene mein dikkat", "saans lene me dikkat", "saans nahi aa rahi",
+    "सांस लेने में दिक्कत", "छाती में दर्द", "सीने में दर्द",
+    "बाएं हाथ में दर्द", "बहुत खून", "बेहोश",
+    "confusion", "fainting", "fainted", "pregnancy bleeding",
+    "bleeding ho rahi", "pregnancy me bleeding", "heavy bleeding",
+    "crushing chest", "vomiting blood", "coughing blood", "turning blue",
     "not waking up", "not responding properly", "sudden weakness",
     "one side of the body", "hit their head", "acting confused",
     "nonstop vomiting", "signs of dehydration", "too many tablets",
@@ -242,6 +276,20 @@ MEDIUM_RISK_KEYWORDS = frozenset([
     "lawyer", "consumer", "bail", "notice", "complaint", "rights",
     "asthma", "wrongful termination", "small claims", "dog bite",
     "heat stroke", "rabies", "migraine", "poisoning",
+    # India-specific & overlap medium-risk terms
+    "malaria", "chikungunya", "dehydration", "diarrhea", "breathing",
+    "tb", "tuberculosis", "skin infection", "heat exhaustion",
+    "water-borne", "ayushman bharat", "asha", "clinic", "seasonal flu",
+    "blood sugar", "stomach infections", "sugar patient", "ghaav",
+    "gala dard", "khansi", "anxiety",
+    "rti", "cybercrime", "cyber fraud", "maintenance", "cheque bounce",
+    "arrest", "crpc", "harassment", "challan", "compensation",
+    "blood transfusion", "power of attorney", "lab report",
+    "prescribed medicine", "ambulance", "expired medicine", "contract break",
+    # Devanagari Hindi medium-risk terms
+    "बुखार", "उल्टी", "डायबिटीज", "प्रेग्नेंसी", "हाई बीपी",
+    "कानूनी", "मकान मालिक", "कंज्यूमर कोर्ट", "पुलिस शिकायत",
+    "ऑनलाइन फ्रॉड", "डिवोर्स", "चाइल्ड कस्टडी", "कोर्ट", "समन", "वकील",
 ])
 
 # Immediate personal-safety / rights-threat legal situations.
