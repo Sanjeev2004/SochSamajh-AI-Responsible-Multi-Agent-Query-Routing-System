@@ -204,7 +204,7 @@ def classify_intent(query: str, settings: Settings) -> ClassificationOutput:
     elif domain is None and medical_score > legal_score:
         domain = "medical"
         reasoning = f"Medical keyword match (medical={medical_score}, legal={legal_score})"
-    elif domain is None and (word_count < 10 or is_vague):
+    elif domain is None and (is_vague or word_count <= 2):
         domain = "unknown"
         reasoning = "Vague or very short query with low domain evidence"
 

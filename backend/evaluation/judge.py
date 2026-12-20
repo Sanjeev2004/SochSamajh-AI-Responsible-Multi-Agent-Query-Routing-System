@@ -4,7 +4,6 @@ import argparse
 import json
 import logging
 import os
-from dataclasses import replace
 from pathlib import Path
 from random import Random
 import sys
@@ -260,7 +259,7 @@ def _run_router_variant(
         state["response"] = run_safety_agent(query, classification)
         return state
 
-    effective_settings = replace(settings, enable_retriever=not force_disable_retriever)
+    effective_settings = settings.model_copy(update={"enable_retriever": not force_disable_retriever})
     if classification.domain == "medical":
         response = run_medical_agent(query, classification, effective_settings)
     elif classification.domain == "legal":
