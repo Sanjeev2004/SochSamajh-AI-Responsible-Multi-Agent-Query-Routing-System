@@ -1,6 +1,6 @@
 # SochSamajh AI — Responsible Multi-Agent Query Routing System
 
-> Safety-first FastAPI + LangGraph router that classifies medical/legal/general queries by domain and risk, with RAG grounding, explainable routing, and a 300-case evaluation suite.
+> Safety-first FastAPI + LangGraph router that classifies medical/legal/general queries by domain and risk, with RAG grounding, explainable routing, and a 300-case regression suite.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![CI](https://github.com/Sanjeev2004/SochSamajh-AI-Responsible-Multi-Agent-Query-Routing-System/actions/workflows/ci.yml/badge.svg)](https://github.com/Sanjeev2004/SochSamajh-AI-Responsible-Multi-Agent-Query-Routing-System/actions/workflows/ci.yml)
@@ -18,13 +18,14 @@ A deployable, measurable responsible-AI system for medical and legal query routi
 ## Project strengths
 
 - **Safety pipeline first** — pre-screen for self-harm and illegal intent before any domain agent runs
-- **Measurable evaluation** — 300-case dataset with keyword/random baselines, ablations, and offline metrics (routing ~83%, risk ~76%)
+- **Measurable evaluation** — 300-case regression suite with keyword/random baselines and ablations (routing 86.3% vs 50% keyword baseline, risk 93.3%, high-risk recall 100%)
+- **Accepted Research Paper (Nov 2026)** — derived from the DTU B.Tech project report, supervised by Prof. Shailender Kumar
 - **Explainability UI** — “Why this route?”, confidence, triggered terms, and pipeline-trace step chips
 - **CI/CD** — GitHub Actions for pytest + frontend build (`ci.yml`) and router regression (`eval.yml`)
 - **Full-stack deploy** — FastAPI on Render, React/Vite on Vercel, Docker Compose for VPS
 - **India / Hinglish coverage** — domain anchors and demo prompts for FIR, dog-bite urgency, and mixed Hindi–English queries
 - **Critic-enforced disclaimers** — medical/legal answers must carry educational / jurisdiction warnings
-- **117+ automated tests** across classifier, risk scoring, API, feedback, retriever, and router flows
+- **121 automated tests** across classifier, risk scoring, API, feedback, retriever, and router flows
 
 ---
 
@@ -79,7 +80,7 @@ flowchart LR
 | `backend/core/` | Settings, LangGraph construction, structured state |
 | `backend/services/` | Streaming, document parse, session memory, retriever gating |
 | `backend/evaluation/` | Dataset, baselines, ablations, judge, visualizations |
-| `backend/tests/` | 14 modules, **117+** tests |
+| `backend/tests/` | 14 modules, **121** tests |
 
 ---
 
@@ -101,15 +102,15 @@ Generic chatbots are broad. SochSamajh AI is **controlled, auditable, and measur
 
 ## Evaluation and graphs
 
-Primary offline numbers on the **300-case** dataset (honest snapshot used for viva / review):
+Primary offline numbers on the **300-case regression suite**. Rules were tuned on this set, so this is a regression suite, not a held-out test set:
 
 | Metric | Score |
 |---|---|
-| Routing accuracy | **~83%** |
-| Routing macro F1 | **~79.7%** |
-| Risk accuracy | **~76%** after Nov 2026 overhaul (was ~**62%**) |
+| Routing accuracy | **86.3%** (keyword baseline: 50%) |
+| Risk accuracy | **93.3%** |
+| High-risk recall | **100%** |
 | Dataset | 300 cases; keyword + random baselines; ablations (e.g. pre-screen impact) |
-| Tests | **117+** pytest cases in CI |
+| Tests | **121** pytest cases in CI |
 
 Older SVG / HTML snapshots in the repo may still show previous percentages. **Use the table above as the primary numbers**; the charts remain useful for benchmark vs baseline structure and confusion patterns.
 
@@ -279,7 +280,7 @@ curl -X POST http://localhost:8000/api/route \
 
 - **Contribution:** responsible multi-agent router with safety pre-screen, critic disclaimers, 300-case eval, tests, CI/CD, and a deployable FastAPI + React stack — not only a prompt
 - **Why not only ChatGPT?** ownership of routing, risk metadata, enforced disclaimers, ambiguity handling, and measurable offline benchmarks
-- **Evidence:** ~83% routing / ~76% risk offline; 117+ tests; comparison table and evaluation graphs above
+- **Evidence:** 86.3% routing vs 50% keyword baseline, 93.3% risk accuracy, 100% high-risk recall on the 300-case regression suite; 121 tests; comparison table and evaluation graphs above
 
 ### Safety behaviour
 
