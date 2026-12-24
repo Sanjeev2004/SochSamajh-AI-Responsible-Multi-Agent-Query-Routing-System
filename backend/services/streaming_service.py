@@ -20,8 +20,10 @@ import uuid
 from collections.abc import Generator
 
 from core.config import Settings, logger
-from core.state import ClassificationOutput, Domain
+from core.state import AgentResponse, ClassificationOutput, Domain
 from agents.classifier import classify_intent, pre_screen_query
+from agents.critic import run_critic
+from agents.formatter import run_formatter
 from agents.safety import run_safety_agent
 from agents.base import stream_llm
 from services.retrieval_service import get_retrieval_result
@@ -134,6 +136,64 @@ def _sse(payload: dict) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
+# ── Output guardrail helpers ──────────────────────────────────────────────────
+
+SAFE_DOSAGE_LINE = (
+    "For specific dosage or prescription guidance, please consult a qualified doctor or pharmacist."
+)
+
+_DOSE_NUMBER = r"\d+(?:\.\d+)?"
+_DOSE_UNIT = (
+    r"(?:mg|mcg|µg|ug|g|ml|milligrams?|millilitres?|milliliters?|"
+    r"tablets?|tabs?|capsules?|caps?|pills?|drops?|iu|units?|doses?)"
+)
+_DOSE_FREQUENCY = (
+    r"(?:every\s+(?:\d+(?:\.\d+)?(?:\s*(?:-|–|to)\s*\d+(?:\.\d+)?)?\s*)?(?:hours?|hrs?|days?)|"
+    r"(?:once|twice|thrice|\d+\s+times?)\s+(?:a\s+|per\s+)?(?:day|daily|week)|"
+    r"once\s+daily|twice\s+daily|thrice\s+daily|bd|tid|qid)"
+)
+DOSAGE_PATTERN = re.compile(
+    rf"(?i)(?:\b{_DOSE_NUMBER}\s*(?:(?:-|–|to)\s*{_DOSE_NUMBER}\s*)?{_DOSE_UNIT}\b"
+    rf"|\b{_DOSE_NUMBER}\s*(?:times?\s+(?:a|per)\s*(?:day|week)|doses?\b)"
+    rf"|\b{_DOSE_FREQUENCY}\b)"
+)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+
+def _redact_dosage_sentences(text: str) -> str:
+    """Replace any sentence containing a specific dosage with a safe line."""
+    if not DOSAGE_PATTERN.search(text):
+        return text
+
+    paragraphs: list[str] = []
+    for part in re.split(r"(\n+)", text):
+        if not part.strip():
+            paragraphs.append(part)
+            continue
+        sentences = _SENTENCE_SPLIT_RE.split(part)
+        paragraphs.append(
+            " ".join(
+                SAFE_DOSAGE_LINE if DOSAGE_PATTERN.search(sentence) else sentence
+                for sentence in sentences
+            )
+        )
+    return "".join(paragraphs)
+
+
+def _ensure_content_disclaimer(content: str, classification: ClassificationOutput) -> str:
+    """Append the domain disclaimer to the visible text when it is missing."""
+    if classification.domain == Domain.MEDICAL:
+        disclaimer = MEDICAL_DISCLAIMER
+    elif classification.domain == Domain.LEGAL:
+        disclaimer = LEGAL_DISCLAIMER
+    else:
+        return content
+
+    if disclaimer.lower() in content.lower():
+        return content
+    return f"{content.rstrip()}\n\n{disclaimer}".strip()
+
+
 def build_sse_stream(
     query: str,
     settings: Settings,
@@ -143,8 +203,8 @@ def build_sse_stream(
 
     Sequence of events:
       1. metadata  — classification + disclaimers (always)
-      2. token×N   — LLM text chunks (if LLM is enabled)
-      3. done      — full text + sources
+      2. token     — checked final text (after critic/formatter guardrails)
+      3. done      — full checked text + sources
       On any failure: error event.
     """
     request_id = str(uuid.uuid4())
@@ -229,7 +289,7 @@ def build_sse_stream(
         else:
             system_prompt, temperature = _build_general_prompt(classification)
 
-        # ── Step 5: Stream tokens ─────────────────────────────────────────────
+        # ── Step 5: Collect full LLM output (no raw tokens yielded yet) ───────
         full_text_parts: list[str] = []
 
         if settings.enable_llm:
@@ -241,25 +301,34 @@ def build_sse_stream(
                     temperature=temperature,
                 ):
                     full_text_parts.append(chunk)
-                    yield _sse({"type": "token", "text": chunk})
             except Exception as exc:
                 logger.warning("Streaming LLM failed, falling back to error: %s", exc)
                 yield _sse({"type": "error", "message": str(exc)})
                 return
         else:
-            # LLM disabled — send a single informational token
+            # LLM disabled — informational fallback text, still checked below
             fallback = (
                 "LLM is currently disabled. Enable it by setting ENABLE_LLM=true "
                 "and providing a valid API key."
             )
             full_text_parts.append(fallback)
-            yield _sse({"type": "token", "text": fallback})
 
-        # ── Step 6: Done ──────────────────────────────────────────────────────
+        # ── Step 5b: Output guardrails (same critic + formatter as graph) ─────
+        checked_text = "".join(full_text_parts)
+        if classification.domain == Domain.MEDICAL:
+            checked_text = _redact_dosage_sentences(checked_text)
+
+        checked_response = AgentResponse(content=checked_text, disclaimers=list(disclaimers))
+        checked_response = run_critic(checked_response, classification, query)
+        checked_response = run_formatter(checked_response, classification, query)
+        checked_text = _ensure_content_disclaimer(checked_response.content, classification)
+
+        # ── Step 6: Yield checked text, then done ─────────────────────────────
+        yield _sse({"type": "token", "text": checked_text})
         yield _sse({
             "type": "done",
             "request_id": request_id,
-            "full_text": "".join(full_text_parts),
+            "full_text": checked_text,
             "sources": sources,
         })
 
