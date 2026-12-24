@@ -1,4 +1,5 @@
 import asyncio
+import uuid
 from contextlib import asynccontextmanager
 from typing import Optional
 
@@ -12,8 +13,14 @@ from slowapi.util import get_remote_address
 
 from core.config import Settings, logger
 from core.graph import run_router
-from core.state import RouterResponse
+from core.state import RouterResponse, SafetyFlags
 from api.feedback import router as feedback_router, _ensure_db
+from services.input_guardrail import (
+    INJECTION_REFUSAL,
+    apply_input_guardrails,
+    build_injection_classification,
+    redact_pii,
+)
 from services.memory_service import memory
 
 settings = Settings.load()
@@ -157,16 +164,40 @@ def health_check() -> dict:
 @limiter.limit("20/minute")
 async def route_query(request: Request, payload: RouteRequest) -> RouterResponse:
     try:
-        logger.info("Incoming route request | len=%d", len(payload.query))
+        guard = apply_input_guardrails(payload.query)
+        logger.info("Incoming route request | len=%d", len(guard.query))
+
+        if guard.injection_blocked:
+            classification = build_injection_classification(guard.injection_pattern)
+            if payload.session_id:
+                memory.add_turn(payload.session_id, "user", guard.query)
+                memory.add_turn(payload.session_id, "assistant", INJECTION_REFUSAL)
+            return RouterResponse(
+                response=INJECTION_REFUSAL,
+                classification=classification,
+                disclaimers=[],
+                safety_flags=SafetyFlags(self_harm=False, illegal_request=False, high_risk=True),
+                request_id=str(uuid.uuid4()),
+                sources=[],
+                pipeline_trace=["input_guardrail"],
+                pii_redacted=guard.pii_redacted,
+                injection_blocked=True,
+            )
+
         combined_context = _build_context(payload)
-        state = run_router(payload.query, settings=settings, user_context=combined_context)
+        pii_types = list(guard.pii_redacted)
+        if combined_context:
+            combined_context, context_pii = redact_pii(combined_context)
+            pii_types.extend(t for t in context_pii if t not in pii_types)
+
+        state = run_router(guard.query, settings=settings, user_context=combined_context)
         response = state["response"]
         classification = state["classification"]
         safety_flags = state["safety_flags"]
 
-        # Store turns in memory for multi-turn sessions (#3)
+        # Store turns in memory for multi-turn sessions (#3) — redacted query only
         if payload.session_id:
-            memory.add_turn(payload.session_id, "user", payload.query)
+            memory.add_turn(payload.session_id, "user", guard.query)
             memory.add_turn(payload.session_id, "assistant", response.content[:800])
 
         return RouterResponse(
@@ -177,6 +208,8 @@ async def route_query(request: Request, payload: RouteRequest) -> RouterResponse
             request_id=state.get("request_id", "unknown"),
             sources=response.sources,
             pipeline_trace=state.get("pipeline_trace", []),
+            pii_redacted=pii_types,
+            injection_blocked=False,
         )
     except Exception as exc:
         logger.exception("Routing failed")
@@ -194,13 +227,17 @@ async def route_query_stream(request: Request, payload: RouteRequest) -> Streami
     """
     from services.streaming_service import build_sse_stream
 
+    guard = apply_input_guardrails(payload.query)
     combined_context = _build_context(payload)
+    if combined_context:
+        combined_context, _ = redact_pii(combined_context)
 
     def _sync_gen():
         yield from build_sse_stream(
-            query=payload.query,
+            query=guard.query,
             settings=settings,
             user_context=combined_context,
+            guardrail=guard,
         )
 
     async def _async_gen():
@@ -213,11 +250,11 @@ async def route_query_stream(request: Request, payload: RouteRequest) -> Streami
                 break
             yield chunk
 
-        # After stream ends, persist turns to memory
+        # After stream ends, persist turns to memory — redacted query only
         if payload.session_id:
-            memory.add_turn(payload.session_id, "user", payload.query)
+            memory.add_turn(payload.session_id, "user", guard.query)
 
-    logger.info("Incoming stream request | len=%d", len(payload.query))
+    logger.info("Incoming stream request | len=%d", len(guard.query))
     return StreamingResponse(
         _async_gen(),
         media_type="text/event-stream",

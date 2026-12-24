@@ -59,6 +59,8 @@ class RouterResponse(BaseModel):
     request_id: str
     sources: list[SourceCitation] = Field(default_factory=list)
     pipeline_trace: list[str] = Field(default_factory=list)
+    pii_redacted: list[str] = Field(default_factory=list)
+    injection_blocked: bool = False
 
 
 class GraphState(TypedDict, total=False):

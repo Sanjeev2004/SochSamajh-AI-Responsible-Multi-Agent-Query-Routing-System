@@ -26,6 +26,12 @@ from agents.critic import run_critic
 from agents.formatter import run_formatter
 from agents.safety import run_safety_agent
 from agents.base import stream_llm
+from services.input_guardrail import (
+    INJECTION_REFUSAL,
+    InputGuardrailResult,
+    apply_input_guardrails,
+    build_injection_classification,
+)
 from services.retrieval_service import get_retrieval_result
 
 
@@ -198,6 +204,7 @@ def build_sse_stream(
     query: str,
     settings: Settings,
     user_context: str | None = None,
+    guardrail: InputGuardrailResult | None = None,
 ) -> Generator[str, None, None]:
     """Core streaming generator. Yields SSE-formatted strings.
 
@@ -210,6 +217,34 @@ def build_sse_stream(
     request_id = str(uuid.uuid4())
 
     try:
+        # ── Step 0: Input guardrails (PII redaction + prompt-injection block) ──
+        guard = guardrail or apply_input_guardrails(query)
+        query = guard.query
+
+        if guard.injection_blocked:
+            classification = build_injection_classification(guard.injection_pattern)
+            yield _sse({
+                "type": "metadata",
+                "request_id": request_id,
+                "classification": classification.model_dump(),
+                "disclaimers": [],
+                "safety_flags": {
+                    "self_harm": False,
+                    "illegal_request": False,
+                    "high_risk": True,
+                },
+                "pii_redacted": guard.pii_redacted,
+                "injection_blocked": True,
+            })
+            yield _sse({"type": "token", "text": INJECTION_REFUSAL})
+            yield _sse({
+                "type": "done",
+                "request_id": request_id,
+                "full_text": INJECTION_REFUSAL,
+                "sources": [],
+            })
+            return
+
         # ── Step 1: Pre-screen, then classify ─────────────────────────────────
         # Mirror the LangGraph path: a pre-screen hit (self-harm / illegal)
         # must short-circuit to the safety agent and never reach the LLM.
@@ -228,6 +263,8 @@ def build_sse_stream(
                     "illegal_request": classification.illegal_request,
                     "high_risk": classification.risk_level == "high",
                 },
+                "pii_redacted": guard.pii_redacted,
+                "injection_blocked": False,
             })
             yield _sse({"type": "token", "text": safety_response.content})
             yield _sse({
@@ -256,6 +293,8 @@ def build_sse_stream(
                 "illegal_request": classification.illegal_request,
                 "high_risk": classification.risk_level == "high",
             },
+            "pii_redacted": guard.pii_redacted,
+            "injection_blocked": False,
         })
 
         # ── Step 3: Retrieve context ──────────────────────────────────────────
