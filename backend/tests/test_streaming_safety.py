@@ -111,9 +111,11 @@ def test_stream_normal_medical_query_streams_metadata_token_done(monkeypatch) ->
     assert metadata["safety_flags"]["illegal_request"] is False
 
     token_texts = [event["text"] for event in events if event["type"] == "token"]
-    assert token_texts == chunks
+    assert len(token_texts) == 1
+    assert "Common flu symptoms include fever and body aches." in token_texts[0]
     assert events[-1]["type"] == "done"
-    assert events[-1]["full_text"] == "".join(chunks)
+    assert events[-1]["full_text"] == token_texts[0]
+    assert streaming_service.MEDICAL_DISCLAIMER in token_texts[0]
     assert len(llm_calls) == 1
 
 
