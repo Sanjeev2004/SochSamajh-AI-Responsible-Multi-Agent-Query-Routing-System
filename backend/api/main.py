@@ -7,9 +7,6 @@ from fastapi import FastAPI, HTTPException, Request, UploadFile, File
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
 from core.config import Settings, logger
 from core.graph import run_router
@@ -22,11 +19,13 @@ from services.input_guardrail import (
     redact_pii,
 )
 from services.memory_service import memory
+from services.rate_limit import InMemoryRateLimiter, get_client_ip
 
 settings = Settings.load()
 
-# ── Rate limiter (improvement #6) ─────────────────────────────────────────────
-limiter = Limiter(key_func=get_remote_address, default_limits=["200/hour"])
+# ── Rate limiter ─────────────────────────────────────────────────────────────
+# In-memory per client IP: resets on restart and is not shared across workers.
+rate_limiter = InMemoryRateLimiter()
 
 
 # ── Lifespan (improvement #4 — replaces deprecated @app.on_event) ─────────────
@@ -61,8 +60,6 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(feedback_router)
 
 allow_credentials = True
@@ -93,7 +90,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 # ── Request models ─────────────────────────────────────────────────────────────
 
 class RouteRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=4000)
+    query: str = Field(min_length=1)
     user_context: Optional[str] = None
     session_id: Optional[str] = None  # improvement #3: conversation memory
 
@@ -104,6 +101,31 @@ class RouteRequest(BaseModel):
         if not trimmed:
             raise ValueError("Query must not be empty.")
         return trimmed
+
+
+def _enforce_request_limits(request: Request, payload: RouteRequest) -> None:
+    """Apply per-IP rate limit and query length checks before any processing."""
+    decision = rate_limiter.check(
+        get_client_ip(request),
+        settings.rate_limit_requests,
+        settings.rate_limit_window_seconds,
+    )
+    if not decision.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded. Please try again later.",
+            headers={"Retry-After": str(decision.retry_after_seconds)},
+        )
+    if not payload.query.strip():
+        raise HTTPException(status_code=422, detail="Query must not be empty.")
+    if len(payload.query) > settings.max_query_length:
+        raise HTTPException(
+            status_code=413,
+            detail=(
+                "Query exceeds the maximum allowed length of "
+                f"{settings.max_query_length} characters."
+            ),
+        )
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
@@ -161,8 +183,8 @@ def health_check() -> dict:
 
 
 @app.post("/api/route", response_model=RouterResponse)
-@limiter.limit("20/minute")
 async def route_query(request: Request, payload: RouteRequest) -> RouterResponse:
+    _enforce_request_limits(request, payload)
     try:
         guard = apply_input_guardrails(payload.query)
         logger.info("Incoming route request | len=%d", len(guard.query))
@@ -220,7 +242,6 @@ async def route_query(request: Request, payload: RouteRequest) -> RouterResponse
 
 
 @app.post("/api/route/stream")
-@limiter.limit("20/minute")
 async def route_query_stream(request: Request, payload: RouteRequest) -> StreamingResponse:
     """Server-Sent Events endpoint.
 
@@ -228,6 +249,7 @@ async def route_query_stream(request: Request, payload: RouteRequest) -> Streami
     Events are newline-delimited JSON with a 'type' field:
       metadata | token | done | error
     """
+    _enforce_request_limits(request, payload)
     from services.streaming_service import build_sse_stream
 
     guard = apply_input_guardrails(payload.query)
