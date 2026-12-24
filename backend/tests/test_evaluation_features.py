@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import json
 
-from evaluation.judge import (
+from tests.evaluation.judge import (
     _classification_only_response,
     _direct_llm_baseline_summary,
     _run_classification_only,
 )
-from evaluation.visualizations import generate_visual_report
+from tests.evaluation.visualizations import generate_visual_report
 from core.config import Settings
 from core.state import ClassificationOutput
 

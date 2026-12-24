@@ -27,13 +27,13 @@ This document prioritizes improvements from RESEARCH_IMPROVEMENTS.md based on:
 
 **Why High Impact:** Shows thoroughness. Easy to point to in paper/presentation.
 
-**Status note:** Implemented through `backend/evaluation/dataset_expander.py`, with the current normalized dataset written to `backend/evaluation/dataset.json`.
+**Status note:** Implemented through `backend/tests/evaluation/dataset_expander.py`, with the current normalized dataset written to `backend/tests/evaluation/dataset.json`.
 
 **Quick Implementation:**
 
 ```bash
 # Create new test cases file
-cd backend/evaluation
+cd backend/tests/evaluation
 cp dataset.json dataset_backup.json
 # Use the template from RESEARCH_IMPROVEMENTS.md section 1.2
 ```
@@ -42,7 +42,7 @@ cp dataset.json dataset_backup.json
 
 ### Priority 2: Implement Comprehensive Metrics (Impact 5/5, Effort Low, Visibility High)
 
-- [x] Create `backend/evaluation/metrics.py`
+- [x] Create `backend/tests/evaluation/metrics.py`
 - [x] Calculate:
   - [x] Precision, Recall, F1 per domain
   - [x] Confusion matrix
@@ -53,7 +53,7 @@ cp dataset.json dataset_backup.json
 
 **Why High Impact:** Core of any ML research project. Shows you understand evaluation.
 
-**Status note:** Metrics and report generation are implemented in `backend/evaluation/metrics.py`, `backend/evaluation/judge.py`, and `backend/evaluation/visualizations.py`.
+**Status note:** Metrics and report generation are implemented in `backend/tests/evaluation/metrics.py`, `backend/tests/evaluation/judge.py`, and `backend/tests/evaluation/visualizations.py`.
 
 **Quick Start:**
 
@@ -75,7 +75,7 @@ cp dataset.json dataset_backup.json
 
 **Why High Impact:** Research requires showing your method is better than alternatives.
 
-**Status note:** Keyword and random baselines are already populated in the report. The direct-LLM baseline is implemented in `backend/evaluation/judge.py` and can be run with `--enable-direct-llm-baseline` when `OPENAI_API_KEY` is available.
+**Status note:** Keyword and random baselines are already populated in the report. The direct-LLM baseline is implemented in `backend/tests/evaluation/judge.py` and can be run with `--enable-direct-llm-baseline` when `OPENAI_API_KEY` is available.
 
 **Quick Implementation:**
 
@@ -98,7 +98,7 @@ cp dataset.json dataset_backup.json
 
 **Why High Impact:** Proves each part of your system has value.
 
-**Status note:** Ablation support is implemented in `backend/evaluation/judge.py` and reported in `backend/evaluation/report.json`.
+**Status note:** Ablation support is implemented in `backend/tests/evaluation/judge.py` and reported in `backend/tests/evaluation/report.json`.
 
 **Quick Implementation:**
 

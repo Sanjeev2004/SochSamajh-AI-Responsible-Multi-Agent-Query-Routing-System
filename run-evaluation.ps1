@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendPython = Join-Path $repoRoot "backend\venv\Scripts\python.exe"
-$judgeScript = Join-Path $repoRoot "backend\evaluation\judge.py"
+$judgeScript = Join-Path $repoRoot "backend\tests\evaluation\judge.py"
 
 if (-not (Test-Path $backendPython)) {
     throw "Backend virtualenv Python not found: $backendPython"
