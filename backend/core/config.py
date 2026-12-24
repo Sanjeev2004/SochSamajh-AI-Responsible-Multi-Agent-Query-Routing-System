@@ -102,6 +102,26 @@ class Settings(BaseSettings):
         default="",
         validation_alias=AliasChoices("LLM_PROVIDER", "llm_provider"),
     )
+
+    # Input and abuse-protection limits. Rate-limit state is in-memory per
+    # process: it resets on restart and is not shared across workers.
+    max_query_length: int = Field(
+        default=2000,
+        ge=1,
+        validation_alias=AliasChoices("MAX_QUERY_LENGTH", "max_query_length"),
+    )
+    rate_limit_requests: int = Field(
+        default=30,
+        ge=1,
+        validation_alias=AliasChoices("RATE_LIMIT_REQUESTS", "rate_limit_requests"),
+    )
+    rate_limit_window_seconds: float = Field(
+        default=60.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "RATE_LIMIT_WINDOW_SECONDS", "rate_limit_window_seconds"
+        ),
+    )
     backend_cors_origins: list[str] = Field(default_factory=lambda: ["*"])
 
     model_config = SettingsConfigDict(
