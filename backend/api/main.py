@@ -210,6 +210,9 @@ async def route_query(request: Request, payload: RouteRequest) -> RouterResponse
             pipeline_trace=state.get("pipeline_trace", []),
             pii_redacted=pii_types,
             injection_blocked=False,
+            grounded=response.grounded,
+            retrieval_best_score=response.retrieval_best_score,
+            retrieval_mode=response.retrieval_mode,
         )
     except Exception as exc:
         logger.exception("Routing failed")

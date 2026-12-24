@@ -74,6 +74,29 @@ class Settings(BaseSettings):
         default=0.60,
         validation_alias=AliasChoices("LLM_FALLBACK_CONFIDENCE_THRESHOLD", "llm_fallback_confidence_threshold"),
     )
+
+    # Minimum retrieval relevance score required before vector-grounded
+    # medical/legal answers are accepted. Vector retrieval returns
+    # `1.0 - distance` (higher is better; cosine-style distances usually give
+    # roughly [-1, 1]). 0.35 is a conservative starting point for that scale,
+    # not a tuned magic number; tune RETRIEVAL_MIN_SCORE on a held-out set.
+    retrieval_min_score: float = Field(
+        default=0.35,
+        validation_alias=AliasChoices("RETRIEVAL_MIN_SCORE", "retrieval_min_score"),
+    )
+
+    # Minimum keyword-fallback overlap score for medical/legal answers.
+    # Keyword retrieval returns `len(overlap) + rare_bonus` (unnormalized
+    # integer >= 1 per overlapping token, higher is better), so it must not
+    # share the vector similarity threshold. 2.0 requires more than one common
+    # token overlap (or a rare-term match); conservative starting point, not a
+    # tuned magic number; tune RETRIEVAL_MIN_KEYWORD_OVERLAP on a held-out set.
+    retrieval_min_keyword_overlap: float = Field(
+        default=2.0,
+        validation_alias=AliasChoices(
+            "RETRIEVAL_MIN_KEYWORD_OVERLAP", "retrieval_min_keyword_overlap"
+        ),
+    )
     
     llm_provider: str = Field(
         default="",

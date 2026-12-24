@@ -43,6 +43,9 @@ class AgentResponse(BaseModel):
     disclaimers: list[str] = Field(default_factory=list)
     safety_notes: list[str] = Field(default_factory=list)
     sources: list[SourceCitation] = Field(default_factory=list)
+    grounded: bool = False
+    retrieval_best_score: float | None = None
+    retrieval_mode: str = "none"
 
 
 class SafetyFlags(BaseModel):
@@ -61,6 +64,9 @@ class RouterResponse(BaseModel):
     pipeline_trace: list[str] = Field(default_factory=list)
     pii_redacted: list[str] = Field(default_factory=list)
     injection_blocked: bool = False
+    grounded: bool = False
+    retrieval_best_score: float | None = None
+    retrieval_mode: str = "none"
 
 
 class GraphState(TypedDict, total=False):

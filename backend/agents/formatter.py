@@ -168,4 +168,7 @@ def run_formatter(response: AgentResponse, classification: ClassificationOutput,
         disclaimers=disclaimers,
         safety_notes=response.safety_notes,
         sources=response.sources,
+        grounded=response.grounded,
+        retrieval_best_score=response.retrieval_best_score,
+        retrieval_mode=response.retrieval_mode,
     )
