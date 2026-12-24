@@ -25,7 +25,7 @@ A deployable, measurable responsible-AI system for medical and legal query routi
 - **Full-stack deploy** — FastAPI on Render, React/Vite on Vercel, Docker Compose for VPS
 - **India / Hinglish coverage** — domain anchors and demo prompts for FIR, dog-bite urgency, and mixed Hindi–English queries
 - **Critic-enforced disclaimers** — medical/legal answers must carry educational / jurisdiction warnings
-- **121 automated tests** across classifier, risk scoring, API, feedback, retriever, and router flows
+- **125 automated tests** across classifier, risk scoring, API, feedback, retriever, and router flows
 
 ---
 
@@ -80,7 +80,7 @@ flowchart LR
 | `backend/core/` | Settings, LangGraph construction, structured state |
 | `backend/services/` | Streaming, document parse, session memory, retriever gating |
 | `backend/evaluation/` | Dataset, baselines, ablations, judge, visualizations |
-| `backend/tests/` | 14 modules, **121** tests |
+| `backend/tests/` | 15 modules, **125** tests |
 
 ---
 
@@ -110,7 +110,7 @@ Primary offline numbers on the **300-case regression suite**. Rules were tuned o
 | Risk accuracy | **93.3%** |
 | High-risk recall | **100%** |
 | Dataset | 300 cases; keyword + random baselines; ablations (e.g. pre-screen impact) |
-| Tests | **121** pytest cases in CI |
+| Tests | **125** pytest cases in CI |
 
 Older SVG / HTML snapshots in the repo may still show previous percentages. **Use the table above as the primary numbers**; the charts remain useful for benchmark vs baseline structure and confusion patterns.
 
@@ -280,7 +280,7 @@ curl -X POST http://localhost:8000/api/route \
 
 - **Contribution:** responsible multi-agent router with safety pre-screen, critic disclaimers, 300-case eval, tests, CI/CD, and a deployable FastAPI + React stack — not only a prompt
 - **Why not only ChatGPT?** ownership of routing, risk metadata, enforced disclaimers, ambiguity handling, and measurable offline benchmarks
-- **Evidence:** 86.3% routing vs 50% keyword baseline, 93.3% risk accuracy, 100% high-risk recall on the 300-case regression suite; 121 tests; comparison table and evaluation graphs above
+- **Evidence:** 86.3% routing vs 50% keyword baseline, 93.3% risk accuracy, 100% high-risk recall on the 300-case regression suite; 125 tests; comparison table and evaluation graphs above
 
 ### Safety behaviour
 
