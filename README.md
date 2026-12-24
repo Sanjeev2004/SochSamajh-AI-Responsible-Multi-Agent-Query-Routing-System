@@ -79,7 +79,7 @@ flowchart LR
 | `backend/agents/` | Classifier, semantic router, Safety, Medical, Legal, General, Critic, Formatter, Retriever |
 | `backend/core/` | Settings, LangGraph construction, structured state |
 | `backend/services/` | Streaming, document parse, session memory, retriever gating |
-| `backend/evaluation/` | Dataset, baselines, ablations, judge, visualizations |
+| `backend/tests/evaluation/` | Dataset, baselines, ablations, judge, visualizations |
 | `backend/tests/` | 17 modules, **150** tests |
 
 ---
@@ -116,30 +116,29 @@ Older SVG / HTML snapshots in the repo may still show previous percentages. **Us
 
 ### Benchmark vs baselines
 
-![Benchmark comparison](backend/evaluation/visualizations/benchmark_comparison.svg)
+![Benchmark comparison](backend/tests/evaluation/visualizations/benchmark_comparison.svg)
 
 ### Ablation comparison
 
-![Ablation comparison](backend/evaluation/visualizations/ablation_comparison.svg)
+![Ablation comparison](backend/tests/evaluation/visualizations/ablation_comparison.svg)
 
 ### Domain confusion matrix
 
-![Domain confusion matrix](backend/evaluation/visualizations/domain_confusion_matrix.svg)
+![Domain confusion matrix](backend/tests/evaluation/visualizations/domain_confusion_matrix.svg)
 
 ### Risk confusion matrix
 
-![Risk confusion matrix](backend/evaluation/visualizations/risk_confusion_matrix.svg)
+![Risk confusion matrix](backend/tests/evaluation/visualizations/risk_confusion_matrix.svg)
 
-Full interactive visual report: [`backend/evaluation/visualizations/index.html`](backend/evaluation/visualizations/index.html)
+Full interactive visual report: [`backend/tests/evaluation/visualizations/index.html`](backend/tests/evaluation/visualizations/index.html)
 
 ```bash
-cd backend
-python evaluation/judge.py
-# python evaluation/judge.py --judge-sample-size 10
-# python evaluation/judge.py --disable-llm-judge
+python backend/tests/evaluation/judge.py
+# python backend/tests/evaluation/judge.py --judge-sample-size 10
+# python backend/tests/evaluation/judge.py --disable-llm-judge
 ```
 
-Writes `backend/evaluation/report.json` from [`backend/evaluation/dataset.json`](backend/evaluation/dataset.json).
+Writes `backend/tests/evaluation/report.json` from [`backend/tests/evaluation/dataset.json`](backend/tests/evaluation/dataset.json).
 
 ---
 

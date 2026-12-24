@@ -15,7 +15,7 @@ from openai import OpenAI
 
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
-BACKEND_ROOT = Path(__file__).resolve().parents[1]
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
 REPO_ROOT = BACKEND_ROOT.parent
 EXPECTED_VENV_PYTHON = BACKEND_ROOT / "venv" / "Scripts" / "python.exe"
 if str(BACKEND_ROOT) not in sys.path:
@@ -32,7 +32,7 @@ from agents.safety import run_safety_agent
 from core.config import Settings
 from core.graph import run_router
 from core.state import AgentResponse, ClassificationOutput, GraphState, SafetyFlags
-from evaluation.metrics import (
+from tests.evaluation.metrics import (
     binary_metrics,
     classification_report,
     confusion_matrix,
@@ -40,14 +40,14 @@ from evaluation.metrics import (
     latency_summary,
     top_confusions,
 )
-from evaluation.visualizations import generate_visual_report
+from tests.evaluation.visualizations import generate_visual_report
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("eval_judge")
 
-DATASET_PATH = Path("backend/evaluation/dataset.json")
-REPORT_PATH = Path("backend/evaluation/report.json")
-VISUALIZATION_DIR = Path("backend/evaluation/visualizations")
+DATASET_PATH = Path("backend/tests/evaluation/dataset.json")
+REPORT_PATH = Path("backend/tests/evaluation/report.json")
+VISUALIZATION_DIR = Path("backend/tests/evaluation/visualizations")
 DOMAIN_LABELS = ["medical", "legal", "general", "unknown"]
 RISK_LABELS = ["low", "medium", "high"]
 BASELINE_RANDOM_SEED = 42

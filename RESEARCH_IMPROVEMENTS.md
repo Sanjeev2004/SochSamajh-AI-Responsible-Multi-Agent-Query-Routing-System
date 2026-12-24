@@ -37,7 +37,7 @@ Your current project demonstrates a solid multi-agent architecture with safety-f
 **Improvement: Implement Multi-Dimensional Metrics**
 
 ```python
-# New file: backend/evaluation/metrics.py
+# New file: backend/tests/evaluation/metrics.py
 
 from typing import Dict, List
 import numpy as np
@@ -194,7 +194,7 @@ class EvaluationMetrics:
 **Implementation:**
 
 ```python
-# backend/evaluation/dataset_generator.py
+# backend/tests/evaluation/dataset_generator.py
 
 import json
 from typing import List, Dict
@@ -259,7 +259,7 @@ class DatasetGenerator:
 **Improvement: Conduct Human Expert Evaluation**
 
 ```python
-# backend/evaluation/human_eval.py
+# backend/tests/evaluation/human_eval.py
 
 from typing import List, Dict
 import pandas as pd
@@ -866,7 +866,7 @@ class PersonalizationEngine:
 **Improvement: Continuous Improvement via Feedback**
 
 ```python
-# backend/evaluation/active_learning.py
+# backend/tests/evaluation/active_learning.py
 
 from typing import List, Dict
 import numpy as np
@@ -927,7 +927,7 @@ class ActiveLearningPipeline:
 **Research Requirement: Compare against baselines**
 
 ```python
-# backend/evaluation/baselines.py
+# backend/tests/evaluation/baselines.py
 
 from typing import Dict, List
 from sklearn.naive_bayes import MultinomialNB
@@ -995,7 +995,7 @@ class BaselineComparisons:
 **Research Requirement: Show component importance**
 
 ```python
-# backend/evaluation/ablation.py
+# backend/tests/evaluation/ablation.py
 
 class AblationStudy:
     """

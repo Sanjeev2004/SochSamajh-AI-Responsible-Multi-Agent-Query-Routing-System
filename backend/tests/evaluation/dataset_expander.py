@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 
-PRIMARY_OUTPUT_PATH = Path("backend/evaluation/dataset.json")
-SNAPSHOT_OUTPUT_PATH = Path("backend/evaluation/dataset_v2.json")
+PRIMARY_OUTPUT_PATH = Path("backend/tests/evaluation/dataset.json")
+SNAPSHOT_OUTPUT_PATH = Path("backend/tests/evaluation/dataset_v2.json")
 
 
 class DatasetExpander:
