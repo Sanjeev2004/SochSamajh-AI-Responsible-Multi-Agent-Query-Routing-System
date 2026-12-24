@@ -32,7 +32,13 @@ from services.input_guardrail import (
     apply_input_guardrails,
     build_injection_classification,
 )
-from services.retrieval_service import get_retrieval_result
+from services.retrieval_service import (
+    abstention_message,
+    get_best_score,
+    get_retrieval_mode,
+    get_retrieval_result,
+    is_retrieval_grounded,
+)
 
 
 # ── Prompt builders (mirror the logic in medical.py / legal.py) ───────────────
@@ -235,6 +241,9 @@ def build_sse_stream(
                 },
                 "pii_redacted": guard.pii_redacted,
                 "injection_blocked": True,
+                "grounded": False,
+                "retrieval_best_score": None,
+                "retrieval_mode": "none",
             })
             yield _sse({"type": "token", "text": INJECTION_REFUSAL})
             yield _sse({
@@ -265,6 +274,9 @@ def build_sse_stream(
                 },
                 "pii_redacted": guard.pii_redacted,
                 "injection_blocked": False,
+                "grounded": False,
+                "retrieval_best_score": None,
+                "retrieval_mode": "none",
             })
             yield _sse({"type": "token", "text": safety_response.content})
             yield _sse({
@@ -282,7 +294,37 @@ def build_sse_stream(
         elif classification.domain == Domain.LEGAL:
             disclaimers.append(LEGAL_DISCLAIMER)
 
-        # ── Step 2: Send metadata immediately ────────────────────────────────
+        # ── Step 2: Retrieve context (medical/legal only) ─────────────────────
+        sources: list[dict] = []
+        context = ""
+        grounded = False
+        best_score: float | None = None
+        retrieval_mode = "none"
+        abstain = False
+        if settings.enable_retriever and classification.domain in {Domain.MEDICAL, Domain.LEGAL}:
+            try:
+                retrieval = get_retrieval_result(
+                    query=query,
+                    domain=classification.domain.value,
+                    settings=settings,
+                )
+                context = retrieval.context
+                best_score = get_best_score(retrieval)
+                grounded = is_retrieval_grounded(retrieval, settings)
+                retrieval_mode = get_retrieval_mode(retrieval)
+                if grounded:
+                    seen: set[str] = set()
+                    for s in retrieval.sources:
+                        if s.source not in seen:
+                            seen.add(s.source)
+                            sources.append(s.model_dump())
+                else:
+                    abstain = True
+            except Exception as exc:
+                logger.warning("Streaming retrieval failed: %s", exc)
+                abstain = True
+
+        # ── Step 3: Send metadata (includes grounded status) ──────────────────
         yield _sse({
             "type": "metadata",
             "request_id": request_id,
@@ -295,26 +337,24 @@ def build_sse_stream(
             },
             "pii_redacted": guard.pii_redacted,
             "injection_blocked": False,
+            "grounded": grounded,
+            "retrieval_best_score": best_score,
+            "retrieval_mode": retrieval_mode,
         })
 
-        # ── Step 3: Retrieve context ──────────────────────────────────────────
-        sources: list[dict] = []
-        context = ""
-        if settings.enable_retriever and classification.domain in {Domain.MEDICAL, Domain.LEGAL}:
-            try:
-                retrieval = get_retrieval_result(
-                    query=query,
-                    domain=classification.domain.value,
-                    settings=settings,
-                )
-                context = retrieval.context
-                seen: set[str] = set()
-                for s in retrieval.sources:
-                    if s.source not in seen:
-                        seen.add(s.source)
-                        sources.append(s.model_dump())
-            except Exception as exc:
-                logger.warning("Streaming retrieval failed: %s", exc)
+        # ── Step 3b: Abstain when retrieval is enabled but not grounded ───────
+        if abstain:
+            abstention_text = _ensure_content_disclaimer(
+                abstention_message(classification.domain.value), classification
+            )
+            yield _sse({"type": "token", "text": abstention_text})
+            yield _sse({
+                "type": "done",
+                "request_id": request_id,
+                "full_text": abstention_text,
+                "sources": [],
+            })
+            return
 
         # ── Step 4: Build prompt ──────────────────────────────────────────────
         if classification.domain == Domain.MEDICAL:

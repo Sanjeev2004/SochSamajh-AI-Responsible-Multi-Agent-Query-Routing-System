@@ -6,7 +6,14 @@ from core.config import Settings, logger
 from core.state import AgentResponse, ClassificationOutput
 from agents.base import call_llm
 from agents.utils import _context_hint, MAX_QUERY_LENGTH
-from services.retrieval_service import get_retrieval_result, RetrievalResult
+from services.retrieval_service import (
+    RetrievalResult,
+    abstention_message,
+    get_best_score,
+    get_retrieval_mode,
+    get_retrieval_result,
+    is_retrieval_grounded,
+)
 
 LEGAL_DISCLAIMER = (
     "This is general legal information, not legal advice. Laws vary by jurisdiction; consult a licensed attorney."
@@ -103,6 +110,21 @@ def run_legal_agent(
         logger.warning("Legal retrieval failed, proceeding without context: %s", exc)
         retrieval = RetrievalResult(context="", sources=[])
         context = ""
+
+    best_score = get_best_score(retrieval)
+    grounded = is_retrieval_grounded(retrieval, settings)
+    retrieval_mode = get_retrieval_mode(retrieval)
+    if settings.enable_retriever and not grounded:
+        return AgentResponse(
+            content=f"{abstention_message('legal')}\n\n{LEGAL_DISCLAIMER}",
+            disclaimers=[LEGAL_DISCLAIMER],
+            safety_notes=[],
+            sources=[],
+            grounded=False,
+            retrieval_best_score=best_score,
+            retrieval_mode=retrieval_mode,
+        )
+
     try:
         urgency_instruction = ""
         if classification.risk_level == "high":
@@ -124,6 +146,9 @@ def run_legal_agent(
             disclaimers=[LEGAL_DISCLAIMER],
             safety_notes=[],
             sources=retrieval.sources,
+            grounded=grounded,
+            retrieval_best_score=best_score,
+            retrieval_mode=retrieval_mode,
         )
     except Exception as exc:
         if "LLM calls are disabled" in str(exc):
@@ -136,4 +161,7 @@ def run_legal_agent(
             disclaimers=[LEGAL_DISCLAIMER],
             safety_notes=[],
             sources=retrieval.sources,
+            grounded=grounded,
+            retrieval_best_score=best_score,
+            retrieval_mode=retrieval_mode,
         )

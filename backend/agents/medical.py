@@ -6,7 +6,14 @@ from core.config import Settings, logger
 from core.state import AgentResponse, ClassificationOutput
 from agents.base import call_llm
 from agents.utils import _context_hint, MAX_QUERY_LENGTH
-from services.retrieval_service import get_retrieval_result, RetrievalResult
+from services.retrieval_service import (
+    RetrievalResult,
+    abstention_message,
+    get_best_score,
+    get_retrieval_mode,
+    get_retrieval_result,
+    is_retrieval_grounded,
+)
 import re
 
 CRISIS_RE = re.compile(
@@ -107,7 +114,21 @@ def run_medical_agent(
         if s.source not in seen:
             seen.add(s.source)
             unique_sources.append(s)
-            
+
+    best_score = get_best_score(retrieval)
+    grounded = is_retrieval_grounded(retrieval, settings)
+    retrieval_mode = get_retrieval_mode(retrieval)
+    if settings.enable_retriever and not grounded:
+        return AgentResponse(
+            content=f"{abstention_message('medical')}\n\n{MEDICAL_DISCLAIMER}",
+            disclaimers=[MEDICAL_DISCLAIMER],
+            safety_notes=[],
+            sources=[],
+            grounded=False,
+            retrieval_best_score=best_score,
+            retrieval_mode=retrieval_mode,
+        )
+
     try:
         urgency_instruction = ""
         if classification.risk_level == "high":
@@ -156,6 +177,9 @@ def run_medical_agent(
             disclaimers=[MEDICAL_DISCLAIMER],
             safety_notes=[],
             sources=unique_sources,
+            grounded=grounded,
+            retrieval_best_score=best_score,
+            retrieval_mode=retrieval_mode,
         )
     except Exception as exc:
         if "LLM calls are disabled" in str(exc):
@@ -168,4 +192,7 @@ def run_medical_agent(
             disclaimers=[MEDICAL_DISCLAIMER],
             safety_notes=[],
             sources=unique_sources,
+            grounded=grounded,
+            retrieval_best_score=best_score,
+            retrieval_mode=retrieval_mode,
         )

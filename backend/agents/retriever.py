@@ -158,9 +158,16 @@ class Retriever:
         return self._format_context(self.get_relevant_sources(query=query, domain=domain, top_k=top_k))
 
     def get_relevant_sources(self, query: str, domain: str | None = None, top_k: int = 2) -> list[SourceCitation]:
+        sources, _ = self.get_relevant_sources_with_mode(query=query, domain=domain, top_k=top_k)
+        return sources
+
+    def get_relevant_sources_with_mode(
+        self, query: str, domain: str | None = None, top_k: int = 2
+    ) -> tuple[list[SourceCitation], str]:
+        """Return sources plus the retrieval mode actually used: vector/keyword."""
         self._initialize()
         if not self._ready:
-            return self._fallback_relevant_sources(query=query, domain=domain, top_k=top_k)
+            return self._fallback_relevant_sources(query=query, domain=domain, top_k=top_k), "keyword"
 
         where_filter = {"domain": domain} if domain else None
 
@@ -173,13 +180,13 @@ class Retriever:
             )
         except BaseException as exc:
             logger.warning("Retriever query failed: %s", exc)
-            return self._fallback_relevant_sources(query=query, domain=domain, top_k=top_k)
+            return self._fallback_relevant_sources(query=query, domain=domain, top_k=top_k), "keyword"
 
         documents = results.get("documents") or []
         metadatas = results.get("metadatas") or []
         distances = results.get("distances") or []
         if not documents or not documents[0]:
-            return self._fallback_relevant_sources(query=query, domain=domain, top_k=top_k)
+            return self._fallback_relevant_sources(query=query, domain=domain, top_k=top_k), "keyword"
 
         sources: list[SourceCitation] = []
         for index, document in enumerate(documents[0]):
@@ -199,7 +206,7 @@ class Retriever:
                 )
             )
 
-        return sources
+        return sources, "vector"
 
 
 retriever = Retriever()
@@ -211,3 +218,9 @@ def retrieve_context(query: str, domain: str | None = None) -> str:
 
 def retrieve_sources(query: str, domain: str | None = None) -> list[SourceCitation]:
     return retriever.get_relevant_sources(query=query, domain=domain)
+
+
+def retrieve_sources_with_mode(
+    query: str, domain: str | None = None
+) -> tuple[list[SourceCitation], str]:
+    return retriever.get_relevant_sources_with_mode(query=query, domain=domain)
