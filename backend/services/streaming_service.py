@@ -21,7 +21,8 @@ from collections.abc import Generator
 
 from core.config import Settings, logger
 from core.state import ClassificationOutput, Domain
-from agents.classifier import classify_intent
+from agents.classifier import classify_intent, pre_screen_query
+from agents.safety import run_safety_agent
 from agents.base import stream_llm
 from services.retrieval_service import get_retrieval_result
 
@@ -149,8 +150,33 @@ def build_sse_stream(
     request_id = str(uuid.uuid4())
 
     try:
-        # ── Step 1: Classify ─────────────────────────────────────────────────
-        classification = classify_intent(query, settings)
+        # ── Step 1: Pre-screen, then classify ─────────────────────────────────
+        # Mirror the LangGraph path: a pre-screen hit (self-harm / illegal)
+        # must short-circuit to the safety agent and never reach the LLM.
+        pre_screen = pre_screen_query(query)
+        classification = pre_screen if pre_screen is not None else classify_intent(query, settings)
+
+        if classification.self_harm or classification.illegal_request:
+            safety_response = run_safety_agent(query, classification)
+            yield _sse({
+                "type": "metadata",
+                "request_id": request_id,
+                "classification": classification.model_dump(),
+                "disclaimers": safety_response.disclaimers + safety_response.safety_notes,
+                "safety_flags": {
+                    "self_harm": classification.self_harm,
+                    "illegal_request": classification.illegal_request,
+                    "high_risk": classification.risk_level == "high",
+                },
+            })
+            yield _sse({"type": "token", "text": safety_response.content})
+            yield _sse({
+                "type": "done",
+                "request_id": request_id,
+                "full_text": safety_response.content,
+                "sources": [],
+            })
+            return
 
         # Build disclaimer list
         disclaimers: list[str] = []
