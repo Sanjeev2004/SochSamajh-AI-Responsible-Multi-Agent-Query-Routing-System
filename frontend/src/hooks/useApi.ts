@@ -65,6 +65,27 @@ export function routeQueryStream(
     const controller = new AbortController();
 
     (async () => {
+        let fallbackAttempted = false;
+
+        const completeWithNonStreamingFallback = async (message: string) => {
+            if (fallbackAttempted || controller.signal.aborted) return;
+            fallbackAttempted = true;
+            try {
+                // Some OpenAI-compatible providers accept chat completions but
+                // reject streaming for a model/account. Preserve the working
+                // route API as a graceful fallback instead of losing the answer.
+                const fallback = await routeQuery(query, userContext ?? undefined);
+                callbacks.onDone({
+                    request_id: fallback.request_id,
+                    full_text: fallback.response,
+                    sources: fallback.sources ?? [],
+                    pipeline_trace: fallback.pipeline_trace,
+                });
+            } catch {
+                callbacks.onError(message);
+            }
+        };
+
         try {
             const response = await fetch(`${API_BASE_URL}/api/route/stream`, {
                 method: "POST",
@@ -75,7 +96,7 @@ export function routeQueryStream(
 
             if (!response.ok || !response.body) {
                 const errorText = await response.text().catch(() => "Unknown error");
-                callbacks.onError(`Server error ${response.status}: ${errorText}`);
+                await completeWithNonStreamingFallback(`Server error ${response.status}: ${errorText}`);
                 return;
             }
 
@@ -102,16 +123,21 @@ export function routeQueryStream(
                         if (event.type === "metadata") callbacks.onMetadata(event);
                         else if (event.type === "token") callbacks.onToken(event.text);
                         else if (event.type === "done") { completed = true; callbacks.onDone(event); }
-                        else if (event.type === "error") { completed = true; callbacks.onError(event.message); }
+                        else if (event.type === "error") {
+                            completed = true;
+                            await completeWithNonStreamingFallback(event.message);
+                        }
                     } catch {
                         // malformed JSON chunk — ignore
                     }
                 }
             }
-            if (!completed && !controller.signal.aborted) callbacks.onError("The connection ended before the answer was complete. Please try again.");
+            if (!completed && !controller.signal.aborted) {
+                await completeWithNonStreamingFallback("The connection ended before the answer was complete. Please try again.");
+            }
         } catch (err: any) {
             if (err.name !== "AbortError") {
-                callbacks.onError(err.message ?? "Stream connection failed.");
+                await completeWithNonStreamingFallback(err.message ?? "Stream connection failed.");
             }
         }
     })();

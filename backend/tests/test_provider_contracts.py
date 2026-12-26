@@ -38,7 +38,7 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(self.settings(**keys).llm_provider, provider)
 
     def test_explicit_openai_and_groq(self):
-        for provider, key, model, url in [('openai','fixture-openai','gpt-4o',None), ('groq','fixture-groq','llama-3.3-70b-versatile','https://api.groq.com/openai/v1')]:
+        for provider, key, model, url in [('openai','fixture-openai','gpt-4o',None), ('groq','fixture-groq','qwen/qwen3-32b','https://api.groq.com/openai/v1')]:
             s = self.settings(llm_provider=provider, openai_api_key='fixture-openai', groq_api_key='fixture-groq', nvidia_api_key='fixture-nvidia')
             self.assertEqual((s.openai_api_key,s.openai_model,s.openai_base_url),(key,model,url))
 

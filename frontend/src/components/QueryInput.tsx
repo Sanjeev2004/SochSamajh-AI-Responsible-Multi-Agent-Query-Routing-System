@@ -1,5 +1,5 @@
 ﻿import { useRef, useState } from "react";
-import { ArrowUp, FileText, Paperclip, X } from "lucide-react";
+import { ArrowUp, Compass, FileText, Languages, Paperclip, Scale, Stethoscope, X } from "lucide-react";
 import { uploadDocument } from "../hooks/useApi";
 import { EXAMPLES } from "../utils/presentation";
 
@@ -8,9 +8,10 @@ interface Props {
     disabled?: boolean;
     value: string;
     onChange: (value: string) => void;
+    variant?: "hero" | "dock";
 }
 
-export function QueryInput({ onSubmit, disabled, value, onChange }: Props) {
+export function QueryInput({ onSubmit, disabled, value, onChange, variant = "hero" }: Props) {
     const [uploading, setUploading] = useState(false);
     const [document, setDocument] = useState<{ name: string; text: string } | null>(null);
     const [uploadError, setUploadError] = useState<string | null>(null);
@@ -42,14 +43,15 @@ export function QueryInput({ onSubmit, disabled, value, onChange }: Props) {
         }
     }
 
+    const isDock = variant === "dock";
     return (
-        <section className="composer-section" aria-label="Question composer">
-            <div className="composer">
+        <section className={`composer-section ${isDock ? "is-dock" : "is-hero"}`} aria-label="Question composer">
+            <div className={`composer ${isDock ? "is-dock" : "is-hero"}`}>
                 <label htmlFor="question">Your question</label>
                 <textarea id="question" value={value} disabled={disabled}
                     onChange={event => onChange(event.target.value)} maxLength={4000}
-                    placeholder="Describe your situation. Include relevant context, a timeline, or your location."
-                    rows={5} aria-describedby="question-hint"
+                    placeholder={isDock ? "Ask a follow-up…" : "Ask about symptoms, a legal issue, or anything on your mind…"}
+                    rows={isDock ? 1 : 4} aria-describedby="question-hint"
                     onKeyDown={event => {
                         if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && !event.nativeEvent.isComposing) {
                             event.preventDefault();
@@ -63,18 +65,28 @@ export function QueryInput({ onSubmit, disabled, value, onChange }: Props) {
                 {uploadError && <p className="upload-error" role="alert">{uploadError}</p>}
                 <div className="composer-actions">
                     <input ref={fileRef} type="file" accept=".pdf,.txt" hidden onChange={event => upload(event.target.files?.[0])} />
-                    <button className="attach-button" disabled={disabled || uploading} onClick={() => fileRef.current?.click()}>
-                        <Paperclip size={16} />{uploading ? "Reading document…" : "Attach document"}<small>PDF / TXT</small>
+                    <button className="attach-button" disabled={disabled || uploading} onClick={() => fileRef.current?.click()} aria-label="Attach PDF or TXT document">
+                        <Paperclip size={15} /><span>{uploading ? "Reading…" : isDock ? "Attach" : "Attach PDF or TXT"}</span>
                     </button>
-                    <div className="submit-group"><span className="metadata char-count">{value.length.toLocaleString()} / 4,000</span>
-                        <button className="primary-button" disabled={!canSubmit} onClick={submit}>{disabled ? "Processing…" : "Submit query"}<ArrowUp size={16} /></button>
+                    <div className="submit-group">{value.length >= 3000 && <span className={`char-count ${value.length >= 3800 ? "is-near-limit" : ""}`}>{(4000 - value.length).toLocaleString()} left</span>}
+                        <button className="primary-button is-circle" disabled={!canSubmit} onClick={submit} aria-label={disabled ? "Processing" : "Submit query"}>
+                            <ArrowUp size={16} strokeWidth={2.2} />
+                        </button>
                     </div>
                 </div>
             </div>
-            <div id="question-hint" className="composer-hint"><span>Include only the personal details needed.</span><span><kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> to submit</span></div>
-            <div className="example-chips"><span>Try an example</span>{EXAMPLES.slice(0, 3).map(example =>
-                <button key={example.label} disabled={disabled} onClick={() => { onChange(example.text); window.document.getElementById("question")?.focus(); }}>{example.label}</button>
-            )}</div>
+            {!isDock && (
+                <div className="example-chips" id="question-hint">{EXAMPLES.map(example => {
+                    const Icon = example.label === "Medical" ? Stethoscope : example.label === "Legal" ? Scale : example.label === "Hinglish" ? Languages : Compass;
+                    return (
+                        <button key={example.label} disabled={disabled} onClick={() => { onChange(example.text); window.document.getElementById("question")?.focus(); }}>
+                            <Icon size={13.5} />
+                            <span>{example.label}</span>
+                        </button>
+                    );
+                })}</div>
+            )}
+            {isDock && <p id="question-hint" className="dock-disclaimer">Educational information only · Press <kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> to send</p>}
         </section>
     );
 }

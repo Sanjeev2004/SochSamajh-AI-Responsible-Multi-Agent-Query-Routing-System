@@ -143,6 +143,19 @@ def _build_general_prompt(classification: ClassificationOutput) -> tuple[str, fl
     return prompt, 0.3
 
 
+_MISSING_KEY_RE = re.compile(r"^(?:OPENAI|GROQ|NVIDIA)_API_KEY is not configured\.$")
+_LLM_DISABLED_MESSAGE = "LLM calls are disabled. Set ENABLE_LLM=true to enable."
+_GENERIC_STREAM_ERROR = "The AI service could not complete this request. Please try again later."
+
+
+def _safe_stream_error_message(exc: Exception) -> str:
+    """Return a client-safe error without exposing provider internals."""
+    message = str(exc).strip()
+    if _MISSING_KEY_RE.match(message) or message == _LLM_DISABLED_MESSAGE:
+        return message
+    return _GENERIC_STREAM_ERROR
+
+
 def _sse(payload: dict) -> str:
     """Format a dict as a Server-Sent Event line."""
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
@@ -381,8 +394,9 @@ def build_sse_stream(
                 ):
                     full_text_parts.append(chunk)
             except Exception as exc:
-                logger.warning("Streaming LLM failed, falling back to error: %s", exc)
-                yield _sse({"type": "error", "message": str(exc)})
+                safe_message = _safe_stream_error_message(exc)
+                logger.warning("Streaming LLM failed (%s): %s", type(exc).__name__, safe_message)
+                yield _sse({"type": "error", "message": safe_message})
                 return
         else:
             # LLM disabled — informational fallback text, still checked below
@@ -412,5 +426,5 @@ def build_sse_stream(
         })
 
     except Exception as exc:
-        logger.exception("Unhandled error in SSE stream: %s", exc)
-        yield _sse({"type": "error", "message": f"Internal error: {exc}"})
+        logger.error("Unhandled error in SSE stream: %s", type(exc).__name__)
+        yield _sse({"type": "error", "message": _GENERIC_STREAM_ERROR})

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleHelp, History, Menu, MessageSquare, Plus, ShieldCheck, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Check, CircleHelp, History, Menu, MessageSquare, Paperclip, Plus, ShieldCheck, SlidersHorizontal, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { getHealth, routeQueryStream, sendFeedback } from "./hooks/useApi";
 import { HealthResponse, HistoryItem, RouterResponse } from "./types";
 import { QueryInput } from "./components/QueryInput";
@@ -20,6 +20,7 @@ export default function App() {
     const [elapsed, setElapsed] = useState<number | null>(null);
     const [composerKey, setComposerKey] = useState(0);
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [inspectorOpen, setInspectorOpen] = useState(false);
     const [feedback, setFeedback] = useState<"idle" | "sending" | "sent">("idle");
     const [feedbackError, setFeedbackError] = useState(false);
     const [history, setHistory] = useState<HistoryItem[]>(() => {
@@ -56,6 +57,7 @@ export default function App() {
         setFeedbackError(false);
         setComposerKey(key => key + 1);
         setSidebarOpen(false);
+        setInspectorOpen(false);
     }
 
     function submit(text: string, context: string | null, fileName: string | null) {
@@ -124,11 +126,6 @@ export default function App() {
         }
     }
 
-    function chooseExample(text: string) {
-        setDraft(text);
-        setSidebarOpen(false);
-        document.getElementById("question")?.focus();
-    }
     function selectHistory(item: HistoryItem) {
         generation.current++;
         setResult(item.result);
@@ -141,35 +138,112 @@ export default function App() {
         setFeedbackError(false);
         setSidebarOpen(false);
     }
+    const isActive = Boolean(result || loading || error);
     return (
         <div className="app-shell">
             <a className="skip-link" href="#workspace">Skip to workspace</a>
             <aside className={`sidebar ${sidebarOpen ? "is-open" : ""}`} aria-label="Workspace navigation">
-                <div className="rail-brand"><a href="#workspace" className="brand"><ShieldCheck size={21} /><span>SochSamajh <b>AI</b></span></a>
+                <div className="rail-brand"><a href="#workspace" className="brand"><span className="brand-mark"><ShieldCheck size={17} /></span><span>SochSamajh <b>AI</b></span></a>
                     <button className="icon-button mobile-menu" aria-label={sidebarOpen ? "Close navigation" : "Open navigation"} aria-expanded={sidebarOpen} aria-controls="rail-content" onClick={() => setSidebarOpen(!sidebarOpen)}>{sidebarOpen ? <X size={20} /> : <Menu size={20} />}</button>
                 </div>
                 <div id="rail-content" className="rail-content">
-                    <button className="new-query" onClick={reset}><Plus size={16} />New query</button>
-                    <div className="rail-label"><History size={14} />Recent queries</div>
-                    <div className="history-list">{history.length ? history.map(item => <button key={item.id} disabled={loading} aria-current={result?.request_id === item.id ? "true" : undefined} className="history-item" onClick={() => selectHistory(item)}><MessageSquare size={14} /><span>{item.query}<small>{item.result.classification.domain}</small></span></button>) : <p className="rail-empty">No recent queries.<br />Completed responses appear here.</p>}</div>
-                    <div className="rail-examples"><div className="rail-label">Example prompts</div>{EXAMPLES.map(example => <button disabled={loading} key={example.label} onClick={() => chooseExample(example.text)}><span>{example.label}</span><small>{example.text}</small></button>)}</div>
-                    <p className="rail-footer">Recent queries are saved in this browser.</p>
+                    <button className="new-query" onClick={reset}><Plus size={16} />New chat</button>
+                    <div className="rail-label"><History size={13} />Recent</div>
+                    <div className="history-list">{history.length ? history.map(item => <button key={item.id} disabled={loading} aria-current={result?.request_id === item.id ? "true" : undefined} className="history-item" onClick={() => selectHistory(item)}><MessageSquare size={13} /><span>{item.query}<small>{item.result.classification.domain}</small></span></button>) : <p className="rail-empty">No chats yet.</p>}</div>
+                    <p className="rail-footer">Saved privately on this device.</p>
                 </div>
             </aside>
             <div className="main-shell">
-                <header className="topbar"><span>Workspace <span className="slash">/</span> <strong>Query console</strong></span><span className="service-status"><span className="connection-dot" />{health === null ? "Connecting" : health.status === "ok" ? "Service connected" : "Service unavailable"}</span></header>
-                <main id="workspace" className="workspace" tabIndex={-1}>
-                    <div className="workspace-grid">
-                        <div className="conversation">
-                            <header className="page-heading"><h1>New query</h1><p>Ask a medical, legal, or general question. Review the response and its routing details.</p></header>
-                            <QueryInput key={composerKey} value={draft} onChange={setDraft} onSubmit={submit} disabled={loading} />
-                            {error && <div role="alert" className="notice danger error-banner"><CircleHelp size={19} /><div><strong>{errorHeading(error)}</strong><p>{/\b429\b/.test(error) ? "Too many requests. Wait before submitting again. Your question is preserved above." : "Your question is preserved above. Check the connection and try again."}</p><details><summary>Technical details</summary><p>{error}</p></details></div></div>}
-                            {loading && <><LoadingState hasMetadata={!!result} hasText={!!streamingText} /><button className="text-button cancel-button" onClick={() => { generation.current++; abortRef.current?.abort(); setLoading(false); setStreamingText(null); setResult(null); }}><X size={14} />Stop request</button></>}
-                            {!result && !loading && !error && <section className="empty-state"><MessageSquare size={22} /><h2>No response yet</h2><p>Submit a question to view the answer, sources, and safety information.</p><small>Educational information only. Not a substitute for professional advice.</small></section>}
-                            {result && <><ResponseDisplay result={result} query={query} attachedFile={file ?? undefined} streamingText={streamingText} />{!loading && <div className="feedback-bar"><span>{feedback === "sent" ? <><Check size={15} />Feedback recorded</> : "Was this response useful?"}</span>{feedback !== "sent" && <div><button disabled={feedback === "sending"} onClick={() => rate("up")}><ThumbsUp size={15} />Helpful</button><button disabled={feedback === "sending"} onClick={() => rate("down")}><ThumbsDown size={15} />Needs work</button></div>}{feedbackError && <p role="alert">Feedback could not be saved. Please try again.</p>}</div>}</>}
-                        </div>
-                        <RequestInspector result={result} health={health} elapsed={elapsed} loading={loading} />
+                <header className="topbar">
+                    <span className="topbar-breadcrumb"><strong>Assistant</strong></span>
+                    <div className="topbar-actions">
+                        {isActive && (
+                            <button className={`details-toggle ${inspectorOpen ? "is-open" : ""}`} onClick={() => setInspectorOpen(open => !open)} aria-expanded={inspectorOpen}>
+                                <SlidersHorizontal size={13} />
+                                <span>Details</span>
+                            </button>
+                        )}
+                        <span className={`service-status ${health === null ? "" : health.status === "ok" ? "is-connected" : "is-offline"}`}><span className="connection-dot" />{health === null ? "Connecting" : health.status === "ok" ? "Service connected" : "Service unavailable"}</span>
                     </div>
+                </header>
+                <main id="workspace" className={`chat-workspace ${isActive ? "is-active" : "is-empty"} ${inspectorOpen && isActive ? "has-inspector" : ""}`} tabIndex={-1}>
+                    <div className="chat-main">
+                        {!isActive ? (
+                            <div className="chat-welcome">
+                                <header className="page-heading">
+                                    <h1>Ask clearly. Decide <em>safely.</em></h1>
+                                    <p>Structured, private guidance for health, legal, and everyday questions.</p>
+                                </header>
+                                <QueryInput key={composerKey} value={draft} onChange={setDraft} onSubmit={submit} disabled={loading} variant="hero" />
+                                <p className="quiet-disclaimer">For information only, not medical or legal advice · Personal IDs are masked automatically.</p>
+                            </div>
+                        ) : (
+                            <>
+                                <div className="chat-thread">
+                                    {query && (
+                                        <div className="chat-turn user-turn">
+                                            <div className="user-bubble">
+                                                <p>{query}</p>
+                                                {file && <span className="user-attachment"><Paperclip size={12} />{file}</span>}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {error && (
+                                        <div role="alert" className="notice danger error-banner">
+                                            <CircleHelp size={18} />
+                                            <div>
+                                                <strong>{errorHeading(error)}</strong>
+                                                <p>{/\b429\b/.test(error) ? "Too many requests. Wait before submitting again. Your question is preserved below." : "Your question is preserved below. Check the connection and try again."}</p>
+                                                <details><summary>Technical details</summary><p>{error}</p></details>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {(loading || result) && (
+                                        <div className="chat-turn assistant-turn">
+                                            <span className="assistant-avatar" aria-hidden="true"><ShieldCheck size={15} /></span>
+                                            <div className="assistant-body">
+                                                {loading && !result && <LoadingState hasMetadata={false} hasText={false} />}
+                                                {result && <ResponseDisplay result={result} query={query} attachedFile={file ?? undefined} streamingText={streamingText} hideQuestion />}
+                                                {loading && (
+                                                    <div className="stream-footer">
+                                                        {result && <LoadingState hasMetadata={true} hasText={Boolean(streamingText)} />}
+                                                        <button className="text-button cancel-button" onClick={() => { generation.current++; abortRef.current?.abort(); setLoading(false); setStreamingText(null); setResult(null); }}><X size={13} />Stop generating</button>
+                                                    </div>
+                                                )}
+                                                {result && !loading && (
+                                                    <div className="message-actions">
+                                                        <button className={`msg-action ${feedback === "sent" ? "is-done" : ""}`} disabled={feedback !== "idle"} onClick={() => rate("up")} title="Helpful" aria-label="Mark response helpful">
+                                                            {feedback === "sent" ? <><Check size={14} /><span>Recorded</span></> : <ThumbsUp size={14} />}
+                                                        </button>
+                                                        {feedback !== "sent" && (
+                                                            <button className="msg-action" disabled={feedback !== "idle"} onClick={() => rate("down")} title="Needs work" aria-label="Mark response needs work">
+                                                                <ThumbsDown size={14} />
+                                                            </button>
+                                                        )}
+                                                        <button className="msg-action msg-action-text" onClick={() => setInspectorOpen(open => !open)}>
+                                                            <SlidersHorizontal size={13} />
+                                                            <span>{inspectorOpen ? "Hide details" : "Inspect route"}</span>
+                                                        </button>
+                                                        {feedbackError && <span className="feedback-inline-error" role="alert">Could not save feedback.</span>}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="chat-dock">
+                                    <div className="chat-dock-inner">
+                                        <QueryInput key={composerKey} value={draft} onChange={setDraft} onSubmit={submit} disabled={loading} variant="dock" />
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </div>
+                    {isActive && inspectorOpen && (
+                        <aside className="inspector-drawer" aria-label="Request details">
+                            <RequestInspector result={result} health={health} elapsed={elapsed} loading={loading} />
+                        </aside>
+                    )}
                 </main>
             </div>
         </div>

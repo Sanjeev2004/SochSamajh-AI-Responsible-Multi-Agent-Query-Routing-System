@@ -1,13 +1,57 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
+from pathlib import Path
+
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Any
 
 logger = logging.getLogger("medical_legal_router")
 logger.setLevel(logging.INFO)
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+BACKEND_ENV_FILE = BACKEND_DIR / ".env"
+
+
+def _parse_cors_origins(value: Any) -> list[str]:
+    """Accept a JSON list or comma-separated origins from config/env."""
+    if value is None:
+        return ["*"]
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return ["*"]
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    "BACKEND_CORS_ORIGINS must be a JSON list or comma-separated origins."
+                ) from exc
+            if not isinstance(parsed, list):
+                raise ValueError("BACKEND_CORS_ORIGINS JSON value must be a list.")
+            candidates = parsed
+        else:
+            candidates = raw.split(",")
+    elif isinstance(value, (list, tuple, set)):
+        candidates = list(value)
+    else:
+        raise ValueError(
+            "BACKEND_CORS_ORIGINS must be a JSON list or comma-separated origins."
+        )
+
+    origins: list[str] = []
+    for item in candidates:
+        if not isinstance(item, str):
+            raise ValueError("BACKEND_CORS_ORIGINS entries must be strings.")
+        origin = item.strip()
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins if candidates else []
+
 
 class Settings(BaseSettings):
     langsmith_project: str | None = Field(
@@ -49,7 +93,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("GROQ_API_KEY", "groq_api_key"),
     )
     groq_model: str = Field(
-        default="llama-3.3-70b-versatile",
+        default="qwen/qwen3-32b",
         validation_alias=AliasChoices("GROQ_MODEL", "groq_model"),
     )
     groq_base_url: str = Field(
@@ -135,13 +179,21 @@ class Settings(BaseSettings):
             "RATE_LIMIT_WINDOW_SECONDS", "rate_limit_window_seconds"
         ),
     )
-    backend_cors_origins: list[str] = Field(default_factory=lambda: ["*"])
+    backend_cors_origins: list[str] | str = Field(
+        default_factory=lambda: ["*"],
+        validation_alias=AliasChoices("BACKEND_CORS_ORIGINS", "backend_cors_origins"),
+    )
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(BACKEND_ENV_FILE),
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    @field_validator("backend_cors_origins", mode="before")
+    @classmethod
+    def parse_backend_cors_origins(cls, value: Any) -> list[str]:
+        return _parse_cors_origins(value)
 
     @field_validator("enable_llm", "enable_retriever", "enable_semantic_router", mode="before")
     @classmethod
@@ -179,11 +231,7 @@ class Settings(BaseSettings):
         if self.enable_llm and not self.openai_api_key:
             logger.warning(f"ENABLE_LLM is true but {self.llm_provider.upper()} API key is missing.")
             
-        # Standardize CORS
-        raw_cors = os.getenv("BACKEND_CORS_ORIGINS", "").strip()
-        if raw_cors:
-            self.backend_cors_origins = [origin.strip() for origin in raw_cors.split(",")]
-            
+        # Standardize CORS and always allow local development origins unless wildcard.
         dev_origins = ["http://localhost:5173", "http://localhost:5174"]
         if "*" not in self.backend_cors_origins:
             for origin in dev_origins:
@@ -203,4 +251,4 @@ class Settings(BaseSettings):
 
     @classmethod
     def load(cls) -> "Settings":
-        return cls()
+        return cls(_env_file=BACKEND_ENV_FILE)

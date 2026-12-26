@@ -93,3 +93,17 @@ def test_explainer_fallback_does_not_use_clarification_template(monkeypatch) -> 
 
     assert "To guide you better, please clarify:" not in response.content
     assert "could not reach the live LLM" in response.content
+
+
+def test_study_planning_fallback_answers_directly_when_llm_unavailable(monkeypatch) -> None:
+    monkeypatch.setattr(general_agent, "call_llm", lambda **kwargs: (_ for _ in ()).throw(RuntimeError("api unavailable")))
+
+    response = general_agent.run_general_agent(
+        "How can I build a study routine that I can actually stick to for a test?",
+        _classification(),
+        SETTINGS,
+    )
+
+    assert "To guide you better, please clarify:" not in response.content
+    assert "practice questions" in response.content
+    assert "25 minutes" in response.content

@@ -18,6 +18,11 @@ EXPLAINER_RE = re.compile(
     r"^\s*(what\s+(is|are|was|were)|explain|define|meaning\s+of|tell\s+me\s+about|how\s+(does|do|is|are).+\bwork)\b",
     re.IGNORECASE,
 )
+STUDY_PLANNING_RE = re.compile(
+    r"\b(?:study|studying|exam|test|revision|revise|timetable|study\s+routine|"
+    r"syllabus|chapter|class|subject|clear\s+(?:a|the)\s+test)\b",
+    re.IGNORECASE,
+)
 WELLBEING_DISCLAIMER = (
     "This is general wellbeing information, not a diagnosis or a substitute for care from a qualified mental health professional."
 )
@@ -29,6 +34,25 @@ def _is_wellbeing_query(query: str) -> bool:
 
 def _is_explainer_query(query: str) -> bool:
     return bool(EXPLAINER_RE.search(query))
+
+
+def _is_study_planning_query(query: str) -> bool:
+    return bool(STUDY_PLANNING_RE.search(query))
+
+
+def _fallback_study_response(query: str) -> str:
+    """Give a useful, low-risk planning answer when the general LLM is unavailable."""
+    return (
+        "A study routine is easier to maintain when it is small, specific, and tied to practice.\n\n"
+        "Start with this plan:\n"
+        "- Write down the test date and list the topics that will be covered.\n"
+        "- Choose one fixed study block you can keep every day, even if it is only 25 minutes.\n"
+        "- Spend the first block on the weakest topic, then finish with a few practice questions from memory.\n"
+        "- Take a short break and stop after two or three focused blocks; consistency matters more than an extreme schedule.\n"
+        "- At the end of the day, mark what you completed and choose the first task for tomorrow.\n\n"
+        "If the test is close, use active recall and timed practice instead of rereading everything. "
+        "Keep the plan realistic enough that you can repeat it tomorrow."
+    )
 
 
 def _fallback_wellbeing_response(query: str) -> str:
@@ -63,6 +87,7 @@ def run_general_agent(query: str, classification: ClassificationOutput, settings
     query = query[:MAX_QUERY_LENGTH]
     is_wellbeing = _is_wellbeing_query(query)
     is_explainer = _is_explainer_query(query)
+    is_study_planning = _is_study_planning_query(query)
     
     try:
         ambiguity_instruction = ""
@@ -120,6 +145,13 @@ def run_general_agent(query: str, classification: ClassificationOutput, settings
             return AgentResponse(
                 content=_fallback_wellbeing_response(query),
                 disclaimers=[WELLBEING_DISCLAIMER],
+                safety_notes=[],
+                sources=[],
+            )
+        if is_study_planning:
+            return AgentResponse(
+                content=_fallback_study_response(query),
+                disclaimers=[],
                 safety_notes=[],
                 sources=[],
             )
