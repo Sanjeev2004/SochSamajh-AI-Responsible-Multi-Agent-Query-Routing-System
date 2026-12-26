@@ -127,7 +127,7 @@ def test_stream_missing_groq_key_returns_sanitized_error(monkeypatch) -> None:
         enable_llm=True,
         enable_retriever=False,
         enable_semantic_router=False,
-    )
+    ).model_copy(update={"enable_llm": True})
 
     def fail_if_client_is_created(*args, **kwargs):
         raise AssertionError("OpenAI client must not be created without a key")
@@ -155,7 +155,7 @@ def test_stream_unexpected_llm_error_is_sanitized(monkeypatch) -> None:
         enable_llm=True,
         enable_retriever=False,
         enable_semantic_router=False,
-    )
+    ).model_copy(update={"enable_llm": True})
 
     def failing_stream_llm(**kwargs):
         raise RuntimeError("upstream secret-like detail must not leak")
@@ -186,7 +186,7 @@ def test_stream_groq_qwen3_mocked_success_emits_metadata_token_done(monkeypatch)
         enable_llm=True,
         enable_retriever=False,
         enable_semantic_router=False,
-    )
+    ).model_copy(update={"enable_llm": True})
     calls: list[dict] = []
 
     def fake_stream_llm(**kwargs):
@@ -219,7 +219,7 @@ def test_stream_endpoint_missing_groq_key_emits_sanitized_error(monkeypatch) -> 
         enable_llm=True,
         enable_retriever=False,
         enable_semantic_router=False,
-    )
+    ).model_copy(update={"enable_llm": True})
     monkeypatch.setattr(api_main, "settings", settings)
 
     async def _call() -> httpx.Response:
@@ -248,7 +248,7 @@ def test_stream_endpoint_mocked_success_emits_metadata_token_done(monkeypatch) -
         enable_llm=True,
         enable_retriever=False,
         enable_semantic_router=False,
-    )
+    ).model_copy(update={"enable_llm": True})
     monkeypatch.setattr(api_main, "settings", settings)
 
     def fake_stream_llm(**kwargs):
