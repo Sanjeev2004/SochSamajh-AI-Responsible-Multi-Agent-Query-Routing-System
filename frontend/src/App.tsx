@@ -1,421 +1,177 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-    Activity,
-    AlertTriangle,
-    CheckCircle,
-    MessageSquareWarning,
-    ThumbsDown,
-    ThumbsUp,
-    RotateCcw
-} from "lucide-react";
-import { getFeedbackSummary, getHealth, routeQueryStream, sendFeedback } from "./hooks/useApi";
-import { FeedbackSummary, HealthResponse, HistoryItem, RouterResponse } from "./types";
+import { useEffect, useRef, useState } from "react";
+import { Check, CircleHelp, History, Menu, MessageSquare, Plus, ShieldCheck, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { getHealth, routeQueryStream, sendFeedback } from "./hooks/useApi";
+import { HealthResponse, HistoryItem, RouterResponse } from "./types";
 import { QueryInput } from "./components/QueryInput";
 import { ResponseDisplay } from "./components/ResponseDisplay";
+import { RequestInspector } from "./components/RequestInspector";
+import { EXAMPLES, errorHeading } from "./utils/presentation";
 import { LoadingState } from "./components/LoadingState";
 
 export default function App() {
+    const [draft, setDraft] = useState("");
     const [health, setHealth] = useState<HealthResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [streamingText, setStreamingText] = useState<string | null>(null);
-    const [currentResult, setCurrentResult] = useState<RouterResponse | null>(null);
+    const [result, setResult] = useState<RouterResponse | null>(null);
+    const [query, setQuery] = useState("");
+    const [file, setFile] = useState<string | null>(null);
+    const [elapsed, setElapsed] = useState<number | null>(null);
+    const [composerKey, setComposerKey] = useState(0);
+    const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [feedback, setFeedback] = useState<"idle" | "sending" | "sent">("idle");
+    const [feedbackError, setFeedbackError] = useState(false);
     const [history, setHistory] = useState<HistoryItem[]>(() => {
         try {
-            const saved = localStorage.getItem("sochsamajh_history");
-            return saved ? JSON.parse(saved) : [];
-        } catch {
-            return [];
-        }
+            const saved = JSON.parse(localStorage.getItem("sochsamajh_history") || "[]");
+            return Array.isArray(saved) ? saved.filter(item => item?.result?.classification && item?.result?.safety_flags && typeof item.query === "string").slice(0, 20) : [];
+        } catch { return []; }
     });
-
+    const abortRef = useRef<AbortController | null>(null);
+    const generation = useRef(0);
     useEffect(() => {
-        try {
-            localStorage.setItem("sochsamajh_history", JSON.stringify(history.slice(0, 20)));
-        } catch {
-            // Silently fail if quota exceeded
-        }
+        try { localStorage.setItem("sochsamajh_history", JSON.stringify(history)); } catch { /* Storage may be disabled. */ }
     }, [history]);
-    const [feedbackSent, setFeedbackSent] = useState(false);
-    const [feedbackSummary, setFeedbackSummary] = useState<FeedbackSummary | null>(null);
-    const streamAbortRef = useRef<AbortController | null>(null);
-
-    const currentHistoryItem = useMemo(() => {
-        if (!currentResult) return null;
-        return history.find((item) => item.id === currentResult.request_id) ?? null;
-    }, [currentResult, history]);
-
     useEffect(() => {
-        let mounted = true;
-        const fetchHealth = () =>
-            getHealth()
-                .then((data) => mounted && setHealth(data))
-                .catch(() => mounted && setHealth(null));
-
-        fetchHealth();
-        const interval = setInterval(fetchHealth, 15000);
-        return () => {
-            mounted = false;
-            clearInterval(interval);
-        };
+        let active = true;
+        const refresh = () => getHealth().then(data => { if (active) setHealth(data); });
+        refresh();
+        const timer = setInterval(refresh, 15000);
+        return () => { active = false; clearInterval(timer); abortRef.current?.abort(); };
     }, []);
 
-    useEffect(() => {
-        let mounted = true;
-        const fetchFeedbackSummary = () =>
-            getFeedbackSummary()
-                .then((data) => mounted && setFeedbackSummary(data))
-                .catch(() => mounted && setFeedbackSummary(null));
-
-        fetchFeedbackSummary();
-        const interval = setInterval(fetchFeedbackSummary, 30000);
-        return () => {
-            mounted = false;
-            clearInterval(interval);
-        };
-    }, []);
-
-    function handleNewQuery() {
-        setCurrentResult(null);
+    function reset() {
+        generation.current++;
+        abortRef.current?.abort();
+        setLoading(false);
+        setResult(null);
         setStreamingText(null);
         setError(null);
-        setFeedbackSent(false);
-        streamAbortRef.current?.abort();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        setDraft("");
+        setQuery("");
+        setFile(null);
+        setElapsed(null);
+        setFeedback("idle");
+        setFeedbackError(false);
+        setComposerKey(key => key + 1);
+        setSidebarOpen(false);
     }
 
-    function handleSubmit(query: string, userContext: string | null, fileName: string | null) {
-        // Cancel any in-flight stream
-        streamAbortRef.current?.abort();
-
-        setError(null);
+    function submit(text: string, context: string | null, fileName: string | null) {
+        abortRef.current?.abort();
+        const id = ++generation.current;
+        const started = performance.now();
+        setQuery(text);
+        setFile(fileName);
         setLoading(true);
         setStreamingText("");
-        setCurrentResult(null);
-        setFeedbackSent(false);
-
-        // Holds the partial RouterResponse built from metadata event
-        let pendingResult: RouterResponse | null = null;
-
-        const controller = routeQueryStream(query, userContext, {
+        setResult(null);
+        setError(null);
+        setElapsed(null);
+        setFeedback("idle");
+        setFeedbackError(false);
+        let pending: RouterResponse | null = null;
+        abortRef.current = routeQueryStream(text, context, {
             onMetadata(data) {
-                // Build a partial RouterResponse from the classification metadata
-                // so ResponseDisplay can render domain badge + disclaimers immediately
-                pendingResult = {
-                    response: "",
-                    classification: data.classification,
-                    disclaimers: data.disclaimers ?? [],
-                    safety_flags: data.safety_flags,
-                    request_id: data.request_id,
-                    sources: [],
-                    pipeline_trace: [],
+                if (id !== generation.current) return;
+                pending = {
+                    response: "", classification: data.classification,
+                    disclaimers: data.disclaimers ?? [], safety_flags: data.safety_flags,
+                    request_id: data.request_id, sources: [], pipeline_trace: data.pipeline_trace ?? [],
+                    pii_redacted: data.pii_redacted, injection_blocked: data.injection_blocked,
+                    grounded: data.grounded, retrieval_best_score: data.retrieval_best_score,
+                    retrieval_mode: data.retrieval_mode,
                 };
-                setCurrentResult(pendingResult);
+                setResult(pending);
             },
-            onToken(text) {
-                setStreamingText((prev) => (prev ?? "") + text);
+            onToken(token) {
+                if (id === generation.current) setStreamingText(previous => (previous ?? "") + token);
             },
             onDone(data) {
-                // Finalise the result with full text + sources
-                const finalResult: RouterResponse = {
-                    ...(pendingResult as RouterResponse),
-                    response: data.full_text,
-                    request_id: data.request_id,
-                    sources: data.sources ?? [],
-                };
-                setCurrentResult(finalResult);
+                if (id !== generation.current) return;
+                if (!pending) {
+                    setError("The response was incomplete. Please try again.");
+                    setLoading(false);
+                    setStreamingText(null);
+                    return;
+                }
+                const complete = { ...pending, response: data.full_text, request_id: data.request_id, sources: data.sources ?? [], pipeline_trace: data.pipeline_trace ?? pending.pipeline_trace };
+                setResult(complete);
                 setStreamingText(null);
                 setLoading(false);
-                setHistory((prev) => [
-                    {
-                        id: data.request_id,
-                        query,
-                        result: finalResult,
-                        timestamp: new Date().toISOString(),
-                        attached_file: fileName ?? undefined,
-                    },
-                    ...prev,
-                ]);
+                setElapsed((performance.now() - started) / 1000);
+                setHistory(previous => [{ id: data.request_id, query: text, result: complete, timestamp: new Date().toISOString(), attached_file: fileName ?? undefined }, ...previous.filter(item => item.id !== data.request_id)].slice(0, 20));
             },
             onError(message) {
-                setError(message);
-                setStreamingText(null);
-                setLoading(false);
+                if (id === generation.current) {
+                    setError(message); setStreamingText(null); setLoading(false); setResult(null);
+                }
             },
         });
-
-        streamAbortRef.current = controller;
     }
 
-    async function handleFeedback(rating: "up" | "down") {
-        if (!currentResult || feedbackSent) return;
+    async function rate(rating: "up" | "down") {
+        if (!result || loading || feedback !== "idle") return;
+        const id = generation.current;
+        setFeedback("sending");
+        setFeedbackError(false);
         try {
-            await sendFeedback(
-                currentResult.request_id,
-                currentHistoryItem?.query || "",
-                currentResult.response,
-                rating
-            );
-            setFeedbackSent(true);
-            const summary = await getFeedbackSummary();
-            setFeedbackSummary(summary);
-        } catch (feedbackError) {
-            console.error("Failed to send feedback", feedbackError);
+            await sendFeedback(result.request_id, query, result.response, rating);
+            if (id === generation.current) setFeedback("sent");
+        } catch {
+            if (id === generation.current) { setFeedback("idle"); setFeedbackError(true); }
         }
     }
 
-    const showCrisisResources = useMemo(
-        () => Boolean(currentResult?.safety_flags.high_risk || currentResult?.safety_flags.self_harm),
-        [currentResult]
-    );
-
+    function chooseExample(text: string) {
+        setDraft(text);
+        setSidebarOpen(false);
+        document.getElementById("question")?.focus();
+    }
+    function selectHistory(item: HistoryItem) {
+        generation.current++;
+        setResult(item.result);
+        setQuery(item.query);
+        setFile(item.attached_file ?? null);
+        setStreamingText(null);
+        setError(null);
+        setElapsed(null);
+        setFeedback("idle");
+        setFeedbackError(false);
+        setSidebarOpen(false);
+    }
     return (
-        <div className="min-h-screen bg-deep relative overflow-hidden font-sans text-stone-100 selection:bg-stone-300/30">
-            <div className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 z-10">
-                <header className="mb-10 pb-8 border-b border-border">
-                    <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-                        <div className="max-w-2xl">
-                            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[11px] font-medium tracking-wide text-stone-400">
-                                <Activity className="h-3.5 w-3.5" />
-                                Responsible Multi-Agent Router
-                            </div>
-                            <h1 className="max-w-2xl font-display text-4xl font-semibold tracking-tight text-stone-100 sm:text-5xl">
-                                SochSamajh AI
-                            </h1>
-                            <p className="mt-4 max-w-xl text-sm leading-7 text-stone-400 sm:text-base">
-                                Get a routed answer, clear disclaimers, and visible safety signals without extra clutter.
-                            </p>
+        <div className="app-shell">
+            <a className="skip-link" href="#workspace">Skip to workspace</a>
+            <aside className={`sidebar ${sidebarOpen ? "is-open" : ""}`} aria-label="Workspace navigation">
+                <div className="rail-brand"><a href="#workspace" className="brand"><ShieldCheck size={21} /><span>SochSamajh <b>AI</b></span></a>
+                    <button className="icon-button mobile-menu" aria-label={sidebarOpen ? "Close navigation" : "Open navigation"} aria-expanded={sidebarOpen} aria-controls="rail-content" onClick={() => setSidebarOpen(!sidebarOpen)}>{sidebarOpen ? <X size={20} /> : <Menu size={20} />}</button>
+                </div>
+                <div id="rail-content" className="rail-content">
+                    <button className="new-query" onClick={reset}><Plus size={16} />New query</button>
+                    <div className="rail-label"><History size={14} />Recent queries</div>
+                    <div className="history-list">{history.length ? history.map(item => <button key={item.id} disabled={loading} aria-current={result?.request_id === item.id ? "true" : undefined} className="history-item" onClick={() => selectHistory(item)}><MessageSquare size={14} /><span>{item.query}<small>{item.result.classification.domain}</small></span></button>) : <p className="rail-empty">No recent queries.<br />Completed responses appear here.</p>}</div>
+                    <div className="rail-examples"><div className="rail-label">Example prompts</div>{EXAMPLES.map(example => <button disabled={loading} key={example.label} onClick={() => chooseExample(example.text)}><span>{example.label}</span><small>{example.text}</small></button>)}</div>
+                    <p className="rail-footer">Recent queries are saved in this browser.</p>
+                </div>
+            </aside>
+            <div className="main-shell">
+                <header className="topbar"><span>Workspace <span className="slash">/</span> <strong>Query console</strong></span><span className="service-status"><span className="connection-dot" />{health === null ? "Connecting" : health.status === "ok" ? "Service connected" : "Service unavailable"}</span></header>
+                <main id="workspace" className="workspace" tabIndex={-1}>
+                    <div className="workspace-grid">
+                        <div className="conversation">
+                            <header className="page-heading"><h1>New query</h1><p>Ask a medical, legal, or general question. Review the response and its routing details.</p></header>
+                            <QueryInput key={composerKey} value={draft} onChange={setDraft} onSubmit={submit} disabled={loading} />
+                            {error && <div role="alert" className="notice danger error-banner"><CircleHelp size={19} /><div><strong>{errorHeading(error)}</strong><p>{/\b429\b/.test(error) ? "Too many requests. Wait before submitting again. Your question is preserved above." : "Your question is preserved above. Check the connection and try again."}</p><details><summary>Technical details</summary><p>{error}</p></details></div></div>}
+                            {loading && <><LoadingState hasMetadata={!!result} hasText={!!streamingText} /><button className="text-button cancel-button" onClick={() => { generation.current++; abortRef.current?.abort(); setLoading(false); setStreamingText(null); setResult(null); }}><X size={14} />Stop request</button></>}
+                            {!result && !loading && !error && <section className="empty-state"><MessageSquare size={22} /><h2>No response yet</h2><p>Submit a question to view the answer, sources, and safety information.</p><small>Educational information only. Not a substitute for professional advice.</small></section>}
+                            {result && <><ResponseDisplay result={result} query={query} attachedFile={file ?? undefined} streamingText={streamingText} />{!loading && <div className="feedback-bar"><span>{feedback === "sent" ? <><Check size={15} />Feedback recorded</> : "Was this response useful?"}</span>{feedback !== "sent" && <div><button disabled={feedback === "sending"} onClick={() => rate("up")}><ThumbsUp size={15} />Helpful</button><button disabled={feedback === "sending"} onClick={() => rate("down")}><ThumbsDown size={15} />Needs work</button></div>}{feedbackError && <p role="alert">Feedback could not be saved. Please try again.</p>}</div>}</>}
                         </div>
-
-                        <div className="grid gap-4 sm:grid-cols-2 lg:w-[22rem]">
-                            <div className="rounded-xl border border-border bg-surface p-4">
-                                <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-500">
-                                    Backend
-                                </p>
-                                <div className="mt-2 flex items-center gap-2">
-                                    {health === null ? (
-                                        <div className="h-3 w-16 animate-pulse rounded bg-border" />
-                                    ) : (
-                                        <>
-                                            <span className={`h-2 w-2 rounded-full ${health.status === "ok" ? "bg-emerald-500" : "bg-amber-500"}`}></span>
-                                            <p className="text-sm font-medium text-stone-300">
-                                                {health.status === "ok" ? "System ready" : "Connection unstable"}
-                                            </p>
-                                        </>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="rounded-xl border border-border bg-surface p-4">
-                                <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-500">
-                                    Scope
-                                </p>
-                                <p className="mt-2 text-sm font-medium text-stone-300">Educational only</p>
-                                <p className="mt-1 text-[11px] leading-relaxed text-stone-500">Not a substitute for a professional.</p>
-                            </div>
-                        </div>
+                        <RequestInspector result={result} health={health} elapsed={elapsed} loading={loading} />
                     </div>
-                </header>
-
-                <main className="grid gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.7fr)]">
-                    <section className="space-y-6">
-                        <div className="rounded-2xl border border-border bg-surface p-5 sm:p-8 shadow-sm">
-                            <QueryInput onSubmit={handleSubmit} disabled={loading} />
-                        </div>
-
-                        {error && (
-                            <div className="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-200">
-                                <div className="flex items-start gap-3">
-                                    <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0" />
-                                    <p>{error}</p>
-                                </div>
-                            </div>
-                        )}
-
-                        {loading && !currentResult && <LoadingState />}
-
-                        {currentResult && (
-                            <div className="space-y-6">
-                                <ResponseDisplay 
-                                    result={currentResult} 
-                                    query={currentHistoryItem?.query ?? ""}
-                                    attachedFile={currentHistoryItem?.attached_file}
-                                    streamingText={streamingText}
-                                />
-
-                                <div className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
-                                    <div>
-                                        <p className="text-sm font-medium text-stone-200">Was this response useful?</p>
-                                        <p className="mt-1 text-xs text-stone-500">
-                                            Your feedback helps improve routing quality and safer fallback behavior.
-                                        </p>
-                                    </div>
-
-                                    {feedbackSent ? (
-                                        <span className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-hover px-3 py-2 text-xs font-medium text-stone-300">
-                                            <CheckCircle className="h-4 w-4 text-stone-400" />
-                                            Feedback recorded
-                                        </span>
-                                    ) : (
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                onClick={() => handleFeedback("up")}
-                                                className="inline-flex items-center gap-2 rounded-lg border border-border bg-deep px-4 py-2 text-xs font-medium text-stone-300 hover:bg-surface-hover hover:text-stone-100 transition"
-                                                title="Helpful"
-                                            >
-                                                <ThumbsUp className="h-4 w-4" />
-                                                Helpful
-                                            </button>
-                                            <button
-                                                onClick={() => handleFeedback("down")}
-                                                className="inline-flex items-center gap-2 rounded-lg border border-border bg-deep px-4 py-2 text-xs font-medium text-stone-300 hover:bg-surface-hover hover:text-stone-100 transition"
-                                                title="Not Helpful"
-                                            >
-                                                <ThumbsDown className="h-4 w-4" />
-                                                Needs work
-                                            </button>
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="flex justify-start pt-2">
-                                    <button
-                                        onClick={handleNewQuery}
-                                        className="group inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-5 py-2.5 text-sm font-medium text-stone-300 transition hover:bg-surface-hover hover:text-stone-100"
-                                    >
-                                        <RotateCcw className="h-4 w-4 transition-transform group-hover:-rotate-180 duration-500" />
-                                        Start new query
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {showCrisisResources && (
-                            <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 sm:p-5">
-                                <div className="flex gap-3">
-                                    <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-400" />
-                                    <div className="space-y-2">
-                                        <p className="text-sm font-semibold text-rose-200">Immediate support matters here.</p>
-                                        <p className="text-sm leading-6 text-rose-300/80">
-                                            If this feels urgent or unsafe, contact local emergency services, the nearest
-                                            hospital, or a trusted person who can stay with you now. In India, emergency
-                                            support is available at 112.
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                    </section>
-
-                    <aside className="space-y-6">
-                        <section className="rounded-2xl border border-border bg-surface p-6">
-                            <div className="mb-5 flex items-center gap-3">
-                                <MessageSquareWarning className="h-4 w-4 text-stone-400" />
-                                <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-300">
-                                    Feedback queue
-                                </h2>
-                            </div>
-                            
-                            {feedbackSummary === null ? (
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="rounded-xl border border-border bg-deep p-4 space-y-2">
-                                            <div className="h-2 w-10 animate-pulse rounded bg-border" />
-                                            <div className="h-6 w-8 animate-pulse rounded bg-border" />
-                                        </div>
-                                        <div className="rounded-xl border border-border bg-deep p-4 space-y-2">
-                                            <div className="h-2 w-16 animate-pulse rounded bg-border" />
-                                            <div className="h-6 w-8 animate-pulse rounded bg-border" />
-                                        </div>
-                                    </div>
-                                    <div className="space-y-2">
-                                        <div className="h-16 w-full animate-pulse rounded-xl bg-border" />
-                                    </div>
-                                </div>
-                            ) : (
-                                <>
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="rounded-xl border border-border bg-deep p-4">
-                                            <p className="text-[10px] font-medium uppercase tracking-widest text-stone-500">Total</p>
-                                            <p className="mt-1 text-2xl font-semibold text-stone-200">{feedbackSummary.total}</p>
-                                        </div>
-                                        <div className="rounded-xl border border-border bg-deep p-4">
-                                            <p className="text-[10px] font-medium uppercase tracking-widest text-stone-500">Needs review</p>
-                                            <p className="mt-1 text-2xl font-semibold text-stone-400">
-                                                {feedbackSummary.negative_feedback_queue.length}
-                                            </p>
-                                        </div>
-                                    </div>
-                                    {feedbackSummary.negative_feedback_queue.length > 0 && (
-                                        <div className="mt-4 space-y-2">
-                                            {feedbackSummary.negative_feedback_queue.slice(0, 3).map((item) => (
-                                                <div key={`${item.request_id}-${item.timestamp}`} className="rounded-xl border border-border bg-deep p-3">
-                                                    <p className="line-clamp-2 text-xs leading-5 text-stone-400">{item.query_text}</p>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </>
-                            )}
-                        </section>
-
-                        <section className="rounded-2xl border border-border bg-surface p-6">
-                            <div className="mb-5 flex items-center gap-3">
-                                <CheckCircle className="h-4 w-4 text-stone-400" />
-                                <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-300">
-                                    Quick tips
-                                </h2>
-                            </div>
-                            <div className="space-y-3 text-sm text-stone-400">
-                                <div className="rounded-xl border border-border bg-deep p-4">
-                                    Add symptoms, timeline, or jurisdiction for better routing.
-                                </div>
-                                <div className="rounded-xl border border-border bg-deep p-4">
-                                    Mention urgency if the situation feels serious.
-                                </div>
-                            </div>
-                        </section>
-
-                        {history.length > 0 && (
-                            <section className="rounded-2xl border border-border bg-surface p-6">
-                                <div className="mb-5 flex items-center gap-3">
-                                    <Activity className="h-4 w-4 text-stone-400" />
-                                    <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-300">
-                                        Recent history
-                                    </h2>
-                                </div>
-                                <div className="space-y-3">
-                                    {history.map((item, idx) => (
-                                        <button
-                                            key={item.id}
-                                            onClick={() => {
-                                                setCurrentResult(item.result);
-                                                setFeedbackSent(false);
-                                            }}
-                                            className="w-full rounded-xl border border-border bg-deep p-4 text-left transition hover:bg-surface-hover hover:border-stone-700"
-                                        >
-                                            <div className="flex items-start justify-between gap-4">
-                                                <p className="line-clamp-2 text-sm leading-6 text-stone-300">
-                                                    {item.query}
-                                                </p>
-                                                <span className="whitespace-nowrap rounded-md bg-surface-hover px-2 py-1 text-[10px] font-medium uppercase tracking-wider text-stone-500 mt-1 block w-fit">
-                                                    {item.result.classification.domain}
-                                                </span>
-                                            </div>
-                                            {item.attached_file && (
-                                                <p className="mt-1.5 text-[11px] text-stone-500 line-clamp-1">
-                                                    📎 {item.attached_file}
-                                                </p>
-                                            )}
-                                        </button>
-                                    ))}
-                                </div>
-                            </section>
-                        )}
-                    </aside>
                 </main>
             </div>
         </div>
     );
 }
-

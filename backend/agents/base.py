@@ -22,7 +22,10 @@ def _check_llm_ready(settings: Settings) -> None:
     if not settings.enable_llm:
         raise RuntimeError("LLM calls are disabled. Set ENABLE_LLM=true to enable.")
     if not settings.openai_api_key:
-        key_name = "GROQ_API_KEY" if settings.llm_provider == "groq" else "OPENAI_API_KEY"
+        key_name = {
+            "groq": "GROQ_API_KEY",
+            "nvidia": "NVIDIA_API_KEY",
+        }.get(settings.llm_provider, "OPENAI_API_KEY")
         raise RuntimeError(f"{key_name} is not configured.")
 
 

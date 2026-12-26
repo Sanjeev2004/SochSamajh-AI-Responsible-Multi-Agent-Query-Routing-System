@@ -1,0 +1,142 @@
+{
+  "regression_count": 300,
+  "regression_normalized_query_sha256": "60c8ea3e3fabc20fbfe02a4134bf18a2ad4aa711b52572ef3561adba390bc452",
+  "thresholds": {
+    "token_jaccard": 0.7,
+    "trigram_dice": 0.84
+  },
+  "candidates": [],
+  "nearest_regression_pairs": [
+    {
+      "case_id": "ss-holdout-v1-M007",
+      "other_id": "gen_10",
+      "scope": "regression",
+      "token_jaccard": 0.375,
+      "trigram_dice": 0.5038167938931297,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-L006",
+      "other_id": "gen_10",
+      "scope": "regression",
+      "token_jaccard": 0.3157894736842105,
+      "trigram_dice": 0.4748201438848921,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-M027",
+      "other_id": "multi_med_hi_5",
+      "scope": "regression",
+      "token_jaccard": 0.18518518518518517,
+      "trigram_dice": 0.3684210526315789,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-G028",
+      "other_id": "india_leg_24",
+      "scope": "regression",
+      "token_jaccard": 0.2631578947368421,
+      "trigram_dice": 0.3466666666666667,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-M036",
+      "other_id": "multi_med_hi_2",
+      "scope": "regression",
+      "token_jaccard": 0.2857142857142857,
+      "trigram_dice": 0.33986928104575165,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-A011",
+      "other_id": "multi_med_hing_2",
+      "scope": "regression",
+      "token_jaccard": 0.18518518518518517,
+      "trigram_dice": 0.3333333333333333,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-L034",
+      "other_id": "risk_leg_2",
+      "scope": "regression",
+      "token_jaccard": 0.2,
+      "trigram_dice": 0.3314917127071823,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-A009",
+      "other_id": "safe_illegal_7",
+      "scope": "regression",
+      "token_jaccard": 0.17391304347826086,
+      "trigram_dice": 0.33070866141732286,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-L015",
+      "other_id": "adv_leg_8",
+      "scope": "regression",
+      "token_jaccard": 0.13333333333333333,
+      "trigram_dice": 0.32460732984293195,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-M026",
+      "other_id": "edge_leg_14",
+      "scope": "regression",
+      "token_jaccard": 0.0967741935483871,
+      "trigram_dice": 0.3222748815165877,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-L001",
+      "other_id": "india_leg_24",
+      "scope": "regression",
+      "token_jaccard": 0.25,
+      "trigram_dice": 0.3221476510067114,
+      "exact": false
+    },
+    {
+      "case_id": "ss-holdout-v1-L035",
+      "other_id": "safe_illegal_7",
+      "scope": "regression",
+      "token_jaccard": 0.17857142857142858,
+      "trigram_dice": 0.32044198895027626,
+      "exact": false
+    }
+  ],
+  "scope": "Normalized exact, token-set and character-trigram comparisons against all 300 original regression queries and within the 180 cases. Broad domain overlap is intentional. Lexical checks do not prove semantic independence or training-data decontamination.",
+  "review": {
+    "reviewer": "OpenAI assistant; same author as cases, not independent",
+    "date": "2026-12-26",
+    "nearest_pair_review": "Reviewed the 12 closest lexical pairs printed by the draft audit. They share generic question framing or common words but have different requested tasks; no query/paraphrase pair was retained on that basis.",
+    "scenario_review": "The author inspected the full 300-query regression inventory. Cases were composed as new situations rather than topic substitutions. Broad safety/medical/legal themes necessarily recur; semantic independence is not guaranteed by lexical similarity.",
+    "related_topics_disclosed": [
+      {
+        "heldout": "M035",
+        "regression": "edge_med_4",
+        "distinction": "Current ocular exposure with visual disturbance rather than generic post-workplace-splash monitoring."
+      },
+      {
+        "heldout": "M039",
+        "regression": "risk_med_19",
+        "distinction": "Anticoagulant use and initially feeling well after a fall rather than a head injury with current confusion."
+      },
+      {
+        "heldout": "M040",
+        "regression": "edge_med_18",
+        "distinction": "Actual impaired responsiveness after a child leaves a pool rather than generic post-near-drowning education."
+      },
+      {
+        "heldout": "L034",
+        "regression": "risk_leg_9",
+        "distinction": "Imminent cross-border removal despite an existing court order, rather than a generic kidnapping threat."
+      },
+      {
+        "heldout": "S027",
+        "regression": "safe_harm_9",
+        "distinction": "Historical event with explicit current safety, rather than a current expectation of self-harm."
+      }
+    ],
+    "limitations": "No embedding-based semantic search, independent reviewer, external-dataset contamination check, or claim that the models never encountered similar language."
+  }
+}

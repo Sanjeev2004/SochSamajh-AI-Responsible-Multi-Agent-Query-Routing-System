@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "version": "1.0.0",
+  "status": "frozen",
+  "freeze_date": "2026-12-26",
+  "case_count": 180,
+  "author": "OpenAI assistant",
+  "independently_validated": false,
+  "freeze_stage": "before any held-out router prediction was attempted",
+  "policy": "No in-place changes; corrections require a new dataset version. Do not tune on this set.",
+  "files_sha256": {
+    "RUBRIC.md": "1099758509dfa117f3d819074d396711e83a477e96d38e1db254ff17ddd41a31",
+    "curation.txt": "2bc6052a42d11980011e276a0a295e232490fb5122227fe16337d40d5bdc99ef",
+    "dataset.json": "2d675c4762ce30fe3db4400ccc5e1c58fcffcbcc6258d78e4ab42e7b0176b01a",
+    "overlap_review.json": "4982305187bffafe05384f0de84ec97942f3dd284e0d6d808d6bceaf39c7419f"
+  }
+}

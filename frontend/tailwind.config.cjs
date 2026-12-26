@@ -8,10 +8,10 @@ module.exports = {
                 display: ['Outfit', 'sans-serif'],
             },
             colors: {
-                deep: '#0A0A0A',
-                surface: '#111111',
-                'surface-hover': '#1A1A1A',
-                border: '#262626',
+                deep: '#121a15',
+                surface: '#19231c',
+                'surface-hover': '#26382b',
+                border: '#35463a',
             },
             boxShadow: {
                 'subtle': '0 4px 24px -4px rgba(0, 0, 0, 0.2)',

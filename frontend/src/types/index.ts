@@ -28,6 +28,12 @@ export interface RouterResponse {
     request_id: string;
     sources: SourceCitation[];
     pipeline_trace: string[];
+    // Optional for histories saved before the server metadata was surfaced.
+    pii_redacted?: string[];
+    injection_blocked?: boolean;
+    grounded?: boolean;
+    retrieval_best_score?: number | null;
+    retrieval_mode?: string;
 }
 
 export interface HealthResponse {

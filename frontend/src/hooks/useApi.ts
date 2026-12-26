@@ -49,7 +49,7 @@ export async function getFeedbackSummary(): Promise<FeedbackSummary> {
 export interface StreamCallbacks {
     onMetadata: (data: any) => void;
     onToken: (text: string) => void;
-    onDone: (data: { request_id: string; full_text: string; sources: any[] }) => void;
+    onDone: (data: { request_id: string; full_text: string; sources: any[]; pipeline_trace?: string[] }) => void;
     onError: (message: string) => void;
 }
 
@@ -82,6 +82,7 @@ export function routeQueryStream(
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let buffer = "";
+            let completed = false;
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -100,13 +101,14 @@ export function routeQueryStream(
                         const event = JSON.parse(line);
                         if (event.type === "metadata") callbacks.onMetadata(event);
                         else if (event.type === "token") callbacks.onToken(event.text);
-                        else if (event.type === "done") callbacks.onDone(event);
-                        else if (event.type === "error") callbacks.onError(event.message);
+                        else if (event.type === "done") { completed = true; callbacks.onDone(event); }
+                        else if (event.type === "error") { completed = true; callbacks.onError(event.message); }
                     } catch {
                         // malformed JSON chunk — ignore
                     }
                 }
             }
+            if (!completed && !controller.signal.aborted) callbacks.onError("The connection ended before the answer was complete. Please try again.");
         } catch (err: any) {
             if (err.name !== "AbortError") {
                 callbacks.onError(err.message ?? "Stream connection failed.");

@@ -10,7 +10,7 @@ def test_groq_provider_uses_groq_key_model_and_base_url(monkeypatch) -> None:
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_MODEL", raising=False)
 
-    settings = Settings.load()
+    settings = Settings(_env_file=None)
 
     assert settings.llm_provider == "groq"
     assert settings.openai_api_key == "gsk-test-key"
@@ -25,7 +25,7 @@ def test_openai_provider_remains_default(monkeypatch) -> None:
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test-key")
     monkeypatch.setenv("OPENAI_MODEL", "gpt-4o-mini")
 
-    settings = Settings.load()
+    settings = Settings(_env_file=None)
 
     assert settings.llm_provider == "openai"
     assert settings.openai_api_key == "sk-test-key"
