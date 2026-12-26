@@ -139,7 +139,7 @@ sequenceDiagram
 
 ### Evaluation Summary (Live Offline Runs — Zero API Spend)
 
-We strictly separate **tuned regression checks** from **frozen held-out benchmarks** so recruiters and reviewers can distinguish controlled rule performance from real generalization gaps:
+We strictly separate **tuned regression checks** from **frozen held-out benchmarks** to distinguish controlled rule performance from real generalization gaps:
 
 | Suite | Cases | Type | Production Router (Offline) | Baseline | Delta / Key Signal |
 |---|---:|---|---|---|---|
@@ -185,16 +185,6 @@ We strictly separate **tuned regression checks** from **frozen held-out benchmar
 - **Length Contract Mismatch:** Frontend composer permits `4,000` characters while backend defaults to `2,000` (`413`).
 - **Synthetic Labels:** All three evaluation suites are AI-authored synthetic scenarios; independent clinical/legal review is still needed.
 - **Volatile Runtime State:** Session memory (5 turns) and rate limits are in-process only and reset on restart.
-
-<details>
-<summary><strong>Key Engineering Decisions &amp; Trade-Offs (Interview Notes)</strong></summary>
-
-- **Deterministic guardrails before LLM calls:** PII redaction, prompt-injection blocking, and `pre_screen` run with zero model calls — eliminating latency, cost, and data leakage on unsafe inputs.
-- **Keyword fallback for ChromaDB:** If embeddings or Chroma fail to load on low-memory hosting, the retriever degrades gracefully to an in-process keyword scorer instead of crashing the API.
-- **Score-gated abstention:** Medical and legal responses abstain rather than hallucinating when retrieval relevance falls below threshold (`RETRIEVAL_MIN_SCORE=0.35`, `RETRIEVAL_MIN_KEYWORD_OVERLAP=2.0`).
-- **Separate regression vs. frozen suites:** Heuristic rules were tuned on the 300-case regression set, so reporting frozen Benchmark v2 (450 cases) separately keeps claims honest and surfaces real gaps (e.g., Hindi safety recall).
-
-</details>
 
 ---
 
