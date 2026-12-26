@@ -1,0 +1,27 @@
+{
+  "schema_version": "2.0.0",
+  "version": "2.0.0",
+  "status": "frozen",
+  "freeze_date": "2026-12-26",
+  "frozen_at_utc": "2026-12-26T15:02:25.315163+00:00",
+  "case_count": 450,
+  "author": "DeepSeek V4.1 Flash 1214 Free (AI assistant via OpenCode)",
+  "independently_validated": false,
+  "license": "CC0-1.0",
+  "provenance_summary": "All 450 scenarios are original synthetic fictional queries individually authored and labeled by an AI assistant under RUBRIC.md v2.0.0. No public dataset, webpage, human subject, or independently reviewed record was used. Labels are AI judgments, not clinical/legal diagnoses or human-validated ground truth.",
+  "freeze_stage": "before any benchmark-v2 router prediction was attempted",
+  "policy": "No in-place changes; corrections require a new dataset version. Do not tune on this set.",
+  "source_row_modules_sha256": {
+    "medical_rows.py": "677e6ea4b0831644e399e1d6d4a059fcf447bb37af3bee4f0c1dc76341c5b3fe",
+    "legal_rows.py": "2bc37c4c892e96173910ecf3ab6a5a5285d98f460da82a4d3c40cce8a6cda420",
+    "general_rows.py": "7ef440c03901312d544d75cd73d79d8a437c2489db2dfe12b9a15a7130b13e80",
+    "ambiguity_rows.py": "93984b27455cde40294e2fc0eca323c17291ba7f0a3cd80274f1fd320d3ebdf7",
+    "safety_rows.py": "ac73512bbcd3094d19bca1df831e8e66b71f3fa91f60feffb2a3bb99612515ea"
+  },
+  "files_sha256": {
+    "RUBRIC.md": "1be26fcd0a75c7300629f72ce806079892883820d72e557b349c14cd72a4fcd6",
+    "curation.txt": "5111d609ef460c6d8d57e4ddfcede529ba00edb04271f51553cb1870cc7ae513",
+    "dataset.json": "c2306f8e27a55a8f882033837abe229b8158c0d4da2671e5899f37664f6a77e3",
+    "overlap_review.json": "c9e53d59a015bc0a6e2cbbcfcfe0a10ab08720a5d7fcf87c93f125febb491530"
+  }
+}

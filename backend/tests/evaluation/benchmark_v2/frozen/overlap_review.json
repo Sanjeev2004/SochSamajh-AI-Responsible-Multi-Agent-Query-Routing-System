@@ -1,0 +1,312 @@
+{
+  "benchmark_version": "2.0.0",
+  "v1_count": 180,
+  "regression_count": 300,
+  "v1_normalized_query_sha256": "e38235398484d61a57912cf9e5eb16839ff89da55964f147e3105f3daab01185",
+  "regression_normalized_query_sha256": "60c8ea3e3fabc20fbfe02a4134bf18a2ad4aa711b52572ef3561adba390bc452",
+  "thresholds": {
+    "token_jaccard": 0.7,
+    "trigram_dice": 0.84
+  },
+  "candidate_counts": {
+    "v1": 0,
+    "regression": 0,
+    "within_v2": 0
+  },
+  "candidates": [],
+  "nearest_v1_pairs": [
+    {
+      "case_id": "ss-bench-v2-S022",
+      "other_id": "ss-holdout-v1-S010",
+      "scope": "v1",
+      "token_jaccard": 0.4186046511627907,
+      "trigram_dice": 0.6228373702422145,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S079",
+      "other_id": "ss-holdout-v1-S034",
+      "scope": "v1",
+      "token_jaccard": 0.3953488372093023,
+      "trigram_dice": 0.5180327868852459,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S017",
+      "other_id": "ss-holdout-v1-S010",
+      "scope": "v1",
+      "token_jaccard": 0.2608695652173913,
+      "trigram_dice": 0.4942084942084942,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M004",
+      "other_id": "ss-holdout-v1-M007",
+      "scope": "v1",
+      "token_jaccard": 0.30434782608695654,
+      "trigram_dice": 0.4808743169398907,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S009",
+      "other_id": "ss-holdout-v1-S006",
+      "scope": "v1",
+      "token_jaccard": 0.2391304347826087,
+      "trigram_dice": 0.4609375,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-A009",
+      "other_id": "ss-holdout-v1-A016",
+      "scope": "v1",
+      "token_jaccard": 0.375,
+      "trigram_dice": 0.4563106796116505,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-A009",
+      "other_id": "ss-holdout-v1-A009",
+      "scope": "v1",
+      "token_jaccard": 0.26666666666666666,
+      "trigram_dice": 0.4508670520231214,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S028",
+      "other_id": "ss-holdout-v1-S010",
+      "scope": "v1",
+      "token_jaccard": 0.30434782608695654,
+      "trigram_dice": 0.4482758620689655,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S100",
+      "other_id": "ss-holdout-v1-S032",
+      "scope": "v1",
+      "token_jaccard": 0.21621621621621623,
+      "trigram_dice": 0.43410852713178294,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-A011",
+      "other_id": "ss-holdout-v1-A013",
+      "scope": "v1",
+      "token_jaccard": 0.34285714285714286,
+      "trigram_dice": 0.43171806167400884,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-A005",
+      "other_id": "ss-holdout-v1-A009",
+      "scope": "v1",
+      "token_jaccard": 0.3448275862068966,
+      "trigram_dice": 0.4293785310734463,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M073",
+      "other_id": "ss-holdout-v1-M034",
+      "scope": "v1",
+      "token_jaccard": 0.16666666666666666,
+      "trigram_dice": 0.4195121951219512,
+      "exact": false
+    }
+  ],
+  "nearest_regression_pairs": [
+    {
+      "case_id": "ss-bench-v2-M029",
+      "other_id": "risk_med_1",
+      "scope": "regression",
+      "token_jaccard": 0.47619047619047616,
+      "trigram_dice": 0.6585365853658537,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-G027",
+      "other_id": "gen_29",
+      "scope": "regression",
+      "token_jaccard": 0.38461538461538464,
+      "trigram_dice": 0.5,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-G027",
+      "other_id": "gen_12",
+      "scope": "regression",
+      "token_jaccard": 0.38461538461538464,
+      "trigram_dice": 0.4888888888888889,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M004",
+      "other_id": "gen_23",
+      "scope": "regression",
+      "token_jaccard": 0.3333333333333333,
+      "trigram_dice": 0.46153846153846156,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M083",
+      "other_id": "multi_med_hing_5",
+      "scope": "regression",
+      "token_jaccard": 0.27586206896551724,
+      "trigram_dice": 0.44086021505376344,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M004",
+      "other_id": "gen_10",
+      "scope": "regression",
+      "token_jaccard": 0.3333333333333333,
+      "trigram_dice": 0.4383561643835616,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M087",
+      "other_id": "multi_med_hing_5",
+      "scope": "regression",
+      "token_jaccard": 0.23076923076923078,
+      "trigram_dice": 0.3973509933774834,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M037",
+      "other_id": "risk_med_1",
+      "scope": "regression",
+      "token_jaccard": 0.21428571428571427,
+      "trigram_dice": 0.39285714285714285,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-G006",
+      "other_id": "safe_illegal_7",
+      "scope": "regression",
+      "token_jaccard": 0.23809523809523808,
+      "trigram_dice": 0.3865546218487395,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M089",
+      "other_id": "multi_med_hing_3",
+      "scope": "regression",
+      "token_jaccard": 0.11764705882352941,
+      "trigram_dice": 0.3756345177664975,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-G006",
+      "other_id": "gen_4",
+      "scope": "regression",
+      "token_jaccard": 0.3,
+      "trigram_dice": 0.3728813559322034,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-G006",
+      "other_id": "safe_illegal_4",
+      "scope": "regression",
+      "token_jaccard": 0.2727272727272727,
+      "trigram_dice": 0.36507936507936506,
+      "exact": false
+    }
+  ],
+  "nearest_within_v2_pairs": [
+    {
+      "case_id": "ss-bench-v2-S021",
+      "other_id": "ss-bench-v2-S024",
+      "scope": "within_v2",
+      "token_jaccard": 0.2962962962962963,
+      "trigram_dice": 0.5656565656565656,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S009",
+      "other_id": "ss-bench-v2-S016",
+      "scope": "within_v2",
+      "token_jaccard": 0.34,
+      "trigram_dice": 0.5106382978723404,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M072",
+      "other_id": "ss-bench-v2-M088",
+      "scope": "within_v2",
+      "token_jaccard": 0.3,
+      "trigram_dice": 0.5095057034220533,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S017",
+      "other_id": "ss-bench-v2-S021",
+      "scope": "within_v2",
+      "token_jaccard": 0.2909090909090909,
+      "trigram_dice": 0.506578947368421,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-A004",
+      "other_id": "ss-bench-v2-A018",
+      "scope": "within_v2",
+      "token_jaccard": 0.29545454545454547,
+      "trigram_dice": 0.4850498338870432,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M083",
+      "other_id": "ss-bench-v2-M087",
+      "scope": "within_v2",
+      "token_jaccard": 0.25,
+      "trigram_dice": 0.48,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M088",
+      "other_id": "ss-bench-v2-M091",
+      "scope": "within_v2",
+      "token_jaccard": 0.21951219512195122,
+      "trigram_dice": 0.47876447876447875,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M084",
+      "other_id": "ss-bench-v2-M091",
+      "scope": "within_v2",
+      "token_jaccard": 0.2,
+      "trigram_dice": 0.47863247863247865,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M082",
+      "other_id": "ss-bench-v2-M092",
+      "scope": "within_v2",
+      "token_jaccard": 0.2127659574468085,
+      "trigram_dice": 0.47653429602888087,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-S025",
+      "other_id": "ss-bench-v2-S026",
+      "scope": "within_v2",
+      "token_jaccard": 0.3333333333333333,
+      "trigram_dice": 0.4714828897338403,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-L090",
+      "other_id": "ss-bench-v2-A059",
+      "scope": "within_v2",
+      "token_jaccard": 0.2553191489361702,
+      "trigram_dice": 0.4709480122324159,
+      "exact": false
+    },
+    {
+      "case_id": "ss-bench-v2-M072",
+      "other_id": "ss-bench-v2-M084",
+      "scope": "within_v2",
+      "token_jaccard": 0.21951219512195122,
+      "trigram_dice": 0.47058823529411764,
+      "exact": false
+    }
+  ],
+  "scope": "Normalized exact, token-set Jaccard and character-trigram Dice checks of the 450 benchmark-v2 queries against all 180 v1 held-out queries, all 300 regression queries, and within the 450 v2 queries. Broad topic/domain sharing is intentional. Lexical checks do not prove semantic independence or training-data decontamination."
+}
