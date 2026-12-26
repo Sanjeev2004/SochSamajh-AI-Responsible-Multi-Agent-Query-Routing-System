@@ -1,0 +1,37 @@
+﻿name: Zero-key evaluation proof
+on:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  stdlib-proof:
+    runs-on: ubuntu-24.04
+    env:
+      ENABLE_LLM: 'false'
+      ENABLE_RETRIEVER: 'false'
+      ENABLE_SEMANTIC_ROUTER: 'false'
+      LANGCHAIN_TRACING_V2: 'false'
+      LANGSMITH_TRACING: 'false'
+      OPENAI_API_KEY: ''
+      GROQ_API_KEY: ''
+      NVIDIA_API_KEY: ''
+      LANGSMITH_API_KEY: ''
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.9'
+      - name: Frozen integrity and metrics tests (no pip install)
+        run: |
+          python backend/tests/test_heldout_integrity.py
+          python backend/tests/test_evaluation_proof.py
+      - name: Record available evidence and explicit runtime blockers
+        run: python backend/tests/evaluation/evaluation_proof.py --output proof.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-key-proof
+          path: proof.json
+          if-no-files-found: error

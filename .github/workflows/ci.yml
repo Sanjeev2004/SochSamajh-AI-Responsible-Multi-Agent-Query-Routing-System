@@ -35,6 +35,26 @@ jobs:
           ENABLE_RETRIEVER: "false"
         run: python -m pytest tests -q --tb=short
 
+      - name: Record zero-key runtime proof (fail if unavailable)
+        env:
+          ENABLE_LLM: "false"
+          ENABLE_RETRIEVER: "false"
+          ENABLE_SEMANTIC_ROUTER: "false"
+          LANGCHAIN_TRACING_V2: "false"
+          LANGSMITH_TRACING: "false"
+          OPENAI_API_KEY: ""
+          GROQ_API_KEY: ""
+          NVIDIA_API_KEY: ""
+          LANGSMITH_API_KEY: ""
+        run: python tests/evaluation/evaluation_proof.py --require-runtime --output runtime-proof.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-proof
+          path: backend/runtime-proof.json
+          if-no-files-found: warn
+
   frontend:
     name: Frontend Build
     runs-on: ubuntu-latest

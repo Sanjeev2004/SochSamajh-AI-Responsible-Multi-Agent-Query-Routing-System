@@ -57,6 +57,19 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("GROQ_BASE_URL", "groq_base_url"),
     )
     
+    nvidia_api_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("NVIDIA_API_KEY", "nvidia_api_key"),
+    )
+    nvidia_model: str = Field(
+        default="thinkingmachines/inkling-2-small",
+        validation_alias=AliasChoices("NVIDIA_MODEL", "nvidia_model"),
+    )
+    nvidia_base_url: str = Field(
+        default="https://integrate.api.nvidia.com/v1",
+        validation_alias=AliasChoices("NVIDIA_BASE_URL", "nvidia_base_url"),
+    )
+
     enable_llm: bool = Field(
         default=False,
         validation_alias=AliasChoices("ENABLE_LLM", "enable_llm"),
@@ -149,7 +162,7 @@ class Settings(BaseSettings):
         # If no provider is explicitly configured, prefer Groq when available.
         if not requested_provider:
             self.llm_provider = "groq" if self.groq_api_key else "openai"
-        elif requested_provider in {"openai", "groq"}:
+        elif requested_provider in {"openai", "groq", "nvidia"}:
             self.llm_provider = requested_provider
         else:
             self.llm_provider = "groq" if self.groq_api_key else "openai"
@@ -158,6 +171,10 @@ class Settings(BaseSettings):
             self.openai_api_key = self.groq_api_key
             self.openai_model = self.groq_model
             self.openai_base_url = self.groq_base_url
+        elif self.llm_provider == "nvidia":
+            self.openai_api_key = self.nvidia_api_key
+            self.openai_model = self.nvidia_model
+            self.openai_base_url = self.nvidia_base_url
             
         if self.enable_llm and not self.openai_api_key:
             logger.warning(f"ENABLE_LLM is true but {self.llm_provider.upper()} API key is missing.")

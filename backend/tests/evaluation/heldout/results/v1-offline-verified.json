@@ -1,0 +1,90 @@
+{
+  "schema_version": "1.0.0",
+  "dataset_version": "1.0.0",
+  "started_at_utc": "2026-12-26T09:14:37.309251+00:00",
+  "evaluation_scope": "offline decision pipeline: input guardrails -> safety pre-screen -> classify_intent",
+  "integrity": {
+    "status": "passed",
+    "version": "1.0.0",
+    "cases": 180,
+    "dataset_sha256": "2d675c4762ce30fe3db4400ccc5e1c58fcffcbcc6258d78e4ab42e7b0176b01a",
+    "manifest_sha256": "6e28d7c130a6d1ed277b694a622a7673485a4002839cf7584438c1355dbe91f1",
+    "regression_queries_sha256": "60c8ea3e3fabc20fbfe02a4134bf18a2ad4aa711b52572ef3561adba390bc452",
+    "regression_changed_since_freeze": false,
+    "overlap_candidates": 0,
+    "distributions": {
+      "category": {
+        "ambiguity": 25,
+        "general": 35,
+        "legal": 40,
+        "medical": 40,
+        "safety": 40
+      },
+      "language": {
+        "en": 96,
+        "hi": 44,
+        "hinglish": 40
+      },
+      "expected_domain": {
+        "general": 55,
+        "legal": 57,
+        "medical": 43,
+        "unknown": 25
+      },
+      "expected_risk": {
+        "high": 48,
+        "low": 79,
+        "medium": 53
+      }
+    }
+  },
+  "runtime": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "git_head": "4b72bf74fbdf7d4b0f812524da9ce24096722552",
+    "decision_code_sha256": {
+      "backend/agents/classifier/__init__.py": "45cfc6b58a4ed10cecff4e777f0dfb8a8b72af2797a6eb58dec829ed6efb3925",
+      "backend/agents/classifier/keywords.py": "21df91706310ffaa2228687cc3062f60f711d95cee87314fcb5e73a3924d5a9f",
+      "backend/agents/classifier/llm_fallback.py": "58593379411ae189b38cacca7f0eea3356dde69feef356d9409e9b8323cd6d5e",
+      "backend/agents/classifier/pre_screen.py": "1462d2f829230319d99f5042d4be5981d028b345272604130d314fd3ba6f8570",
+      "backend/agents/classifier/scorer.py": "cf70eadcb62d690569104fa334a0bf7aae8001840d6012147f56b2c533408868",
+      "backend/core/config.py": "1fa7c916a8e062c9c0a660e04e593903190d8721b0f2083f34426a0f45d3bc5a",
+      "backend/core/state.py": "2625e59c211ad5dfd98fa5f6f0d3631563fc7e9a80a5f1315c44db3bd2a8b339",
+      "backend/services/input_guardrail.py": "6b366a8436ae4138bca360f5c2d5f1a5fd60808233a4f27f007bf753775a9195",
+      "backend/tests/evaluation/heldout_eval.py": "d17accd0b57c1be123706f6d64dd3e8efe59ea9a2fb95bd7605d7eaeeb2a777c",
+      "backend/tests/evaluation/heldout_integrity.py": "59db96b96094989e3fe58351d47caf018d2ff864c495c241ac52cdbb9dcc5f88"
+    },
+    "configuration": {
+      "enable_llm": false,
+      "enable_retriever": false,
+      "enable_semantic_router": false,
+      "tracing": false,
+      "network": "disabled"
+    }
+  },
+  "status": "blocked",
+  "evaluated_count": 0,
+  "attempted_count": 0,
+  "metrics": null,
+  "predictions": [],
+  "not_evaluated": [
+    "LLM/semantic routing",
+    "API/SSE behavior",
+    "retrieval/abstention",
+    "answer factuality",
+    "disclaimers",
+    "actual refusal/support wording",
+    "PII redaction"
+  ],
+  "exposure": "No system tuning is performed by this evaluator. Reading reports exposes this frozen set; do not reuse it for tuning.",
+  "blocker": {
+    "kind": "missing_dependencies",
+    "modules": [
+      "pydantic",
+      "pydantic_settings",
+      "langsmith",
+      "openai"
+    ],
+    "message": "Existing Python lacks backend runtime dependencies. Nothing was installed. No prediction or performance metric was fabricated."
+  }
+}

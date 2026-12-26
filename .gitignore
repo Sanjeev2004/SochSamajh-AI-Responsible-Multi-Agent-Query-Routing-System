@@ -13,3 +13,4 @@ backend/data/
 .pytest_cache/
 .dev-pids.json
 backend/backend/
+backend/.venv-local/

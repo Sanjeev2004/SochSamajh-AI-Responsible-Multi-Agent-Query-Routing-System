@@ -1,0 +1,8 @@
+﻿{
+    "sha256":  {
+                   "legal_data.txt":  "6b93dfa4baf96618634b903eac21c38e2a8454cd619bbb7a38b2798ffc2f7688",
+                   "medical_data.txt":  "f85a9bcb28ef9ec2252e4383b90658c5a1ea61016aa7a1292e4c9afdb863c222"
+               },
+    "version":  "1.0.0",
+    "note":  "Corpus snapshot for development qrels; do not auto-refresh on drift."
+}

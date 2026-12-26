@@ -1,0 +1,6 @@
+# Preserve exact frozen bytes across Git checkout on Windows and Unix.
+dataset.json -text
+curation.txt -text
+RUBRIC.md -text
+overlap_review.json -text
+manifest.json -text
